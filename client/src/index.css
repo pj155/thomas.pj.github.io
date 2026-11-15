@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Design tokens. Every motif defines the same set of variables (RGB triplets),
+   so components never reference a specific theme.
+   --------------------------------------------------------------------------- */
+:root,
+[data-motif='knot'] {
+  --bg: 244 241 232;
+  --surface: 255 253 247;
+  --ink: 28 44 38;
+  --muted: 92 106 98;
+  --accent: 31 107 78;
+  --accent2: 168 118 30;
+  --line: 214 208 190;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --display-tracking: 0.01em;
+}
+[data-motif='zellij'] {
+  --bg: 241 246 248;
+  --surface: 255 255 255;
+  --ink: 18 42 66;
+  --muted: 84 104 124;
+  --accent: 14 99 140;
+  --accent2: 190 86 34;
+  --line: 203 216 226;
+  --font-display: 'Marcellus', Georgia, serif;
+  --display-tracking: 0.03em;
+}
+[data-motif='sumi'] {
+  --bg: 246 244 240;
+  --surface: 255 255 253;
+  --ink: 26 26 28;
+  --muted: 100 97 93;
+  --accent: 178 42 38;
+  --accent2: 60 72 96;
+  --line: 220 215 207;
+  --font-display: 'Shippori Mincho', 'Hiragino Mincho ProN', Georgia, serif;
+  --display-tracking: 0.02em;
+}
+[data-motif='andes'] {
+  --bg: 250 243 235;
+  --surface: 255 252 247;
+  --ink: 58 30 24;
+  --muted: 120 92 80;
+  --accent: 170 48 56;
+  --accent2: 186 112 14;
+  --line: 230 213 196;
+  --font-display: 'Yeseva One', Georgia, serif;
+  --display-tracking: 0.01em;
+}
+[data-motif='kolam'] {
+  --bg: 251 243 245;
+  --surface: 255 255 255;
+  --ink: 62 22 48;
+  --muted: 122 88 106;
+  --accent: 162 34 94;
+  --accent2: 200 116 12;
+  --line: 236 214 222;
+  --font-display: 'Rozha One', Georgia, serif;
+  --display-tracking: 0.01em;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    transition: background-color 0.5s ease, color 0.5s ease;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: var(--display-tracking);
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(var(--accent) / 0.2);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent/90;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-surface text-ink hover:border-accent/50 hover:bg-accent/5;
+  }
+  .btn-quiet {
+    @apply btn px-2.5 py-1.5 text-muted hover:bg-ink/5 hover:text-ink;
+  }
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-muted;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-card;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-accent/60;
+  }
+  .chip-on {
+    @apply border-accent bg-accent text-white hover:border-accent;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
