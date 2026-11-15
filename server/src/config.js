@@ -35,6 +35,11 @@ export const config = {
     mock: trim(env.HIGGSFIELD_MOCK).toLowerCase() === 'true',
     webhookSecret: trim(env.HIGGSFIELD_WEBHOOK_SECRET),
   },
+  anthropic: {
+    // Optional. With a key, Claude turns a room's contributions into a scene description.
+    apiKey: trim(env.ANTHROPIC_API_KEY),
+    model: trim(env.ANTHROPIC_MODEL) || 'claude-opus-5-5',
+  },
   publicApiUrl: trim(env.PUBLIC_API_URL).replace(/\/+$/, ''),
   // A job that has not reached a final state after this long is marked failed.
   generationTimeoutMs: (Number(env.GENERATION_TIMEOUT_MINUTES) || 20) * 60_000,

@@ -14,6 +14,7 @@ export function KnowledgeCard({ card, motifId, compact = false }) {
 
   if (card.type === 'video') {
     const src = safeMediaUrl(card.video_url);
+    const credits = Array.isArray(card.credits) ? card.credits.filter((c) => typeof c === 'string').slice(0, 12).map((c) => c.slice(0, 24)) : [];
     return (
       <figure className="w-full max-w-md overflow-hidden rounded-xl border border-line bg-surface shadow-card">
         {src ? (
@@ -23,7 +24,12 @@ export function KnowledgeCard({ card, motifId, compact = false }) {
         )}
         <figcaption className="flex items-start gap-2 p-3 text-sm">
           <Clapperboard size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className={compact ? 'line-clamp-2' : ''}>{text(card.title, 200) || 'Generated video'}</span>
+          <span className="min-w-0">
+            <span className={`block ${card.film_id ? 'font-display text-lg leading-snug' : ''} ${compact ? 'line-clamp-2' : ''}`}>
+              {text(card.title, 200) || 'Generated video'}
+            </span>
+            {credits.length > 0 && <span className="block text-xs text-muted">Made together by {credits.join(', ')}</span>}
+          </span>
         </figcaption>
       </figure>
     );

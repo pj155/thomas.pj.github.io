@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 /** A tiny in-memory stand-in for the parts of supabase-js the server uses. */
 export function createFakeSupabase({ users = {}, tables = {} } = {}) {
-  const db = { profiles: [], media_generations: [], ...tables };
+  const db = { profiles: [], media_generations: [], films: [], film_contributions: [], messages: [], ...tables };
 
   function builder(table) {
     const state = { op: 'select', filters: [], values: null, returning: false, head: false, count: false, limit: null, order: null };
@@ -21,7 +21,7 @@ export function createFakeSupabase({ users = {}, tables = {} } = {}) {
         return state.returning ? hit : [];
       }
       let out = rows();
-      if (state.order) out = [...out].sort((a, b) => (a[state.order] < b[state.order] ? 1 : -1));
+      if (state.order) out = [...out].sort((a, b) => (a[state.order] < b[state.order] ? 1 : -1) * (state.ascending ? -1 : 1));
       if (state.limit) out = out.slice(0, state.limit);
       return out;
     }
@@ -38,7 +38,7 @@ export function createFakeSupabase({ users = {}, tables = {} } = {}) {
       eq(col, v) { state.filters.push((r) => r[col] === v); return api; },
       in(col, vs) { state.filters.push((r) => vs.includes(r[col])); return api; },
       gt(col, v) { state.filters.push((r) => r[col] > v); return api; },
-      order(col) { state.order = col; return api; },
+      order(col, opts = {}) { state.order = col; state.ascending = !!opts.ascending; return api; },
       limit(n) { state.limit = n; return api; },
       async maybeSingle() { return { data: run()[0] ? { ...run.last } && { ...api._once()[0] } : null, error: null }; },
       async single() { const r = api._once(); return r[0] ? { data: { ...r[0] }, error: null } : { data: null, error: new Error('no rows') }; },

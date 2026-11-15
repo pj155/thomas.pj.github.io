@@ -1,9 +1,9 @@
 # Convoy
 
 A meeting place for the world's traditions: live cross-cultural chat, keepable
-"knowledge cards" for recipes, idioms, customs and stories, and a studio that
-turns descriptions of festivals, landscapes and crafts into short cinematic
-clips with the Higgsfield API.
+"knowledge cards" for recipes, idioms, customs and stories, and **heritage
+films that people make together out of their conversations**, filmed with the
+Higgsfield API.
 
 | Layer | Stack |
 | --- | --- |
@@ -26,9 +26,18 @@ clips with the Higgsfield API.
 - **Knowledge cards** — structured Recipe / Idiom / Custom / Story cards posted
   into a room. Every card is also listed in the room's "Kept" panel so it is
   not lost in the scroll.
-- **Studio** — prompt, style tags, length (5/10/15 s), frame, optional
-  reference image (image-to-video). Jobs are tracked in `media_generations`,
-  appear in your journal, and finished clips can be shared into any room.
+- **Films made together** — every room and direct message has a Films panel.
+  1. Someone names a film.
+  2. Anyone in the room gathers material: pull in the recent conversation, tap
+     the film icon on a single message or card, or write a detail of their own.
+  3. "Draft from what we gathered" turns that material into one scene
+     description. Everyone can edit it, and pick style, length and frame.
+  4. "Film it" sends the scene to Higgsfield. The finished film appears for
+     everyone in the panel and is posted into the conversation, crediting each
+     person whose words went in.
+- **Studio** — a solo sketchbook: prompt, style tags, length (5/10/15 s),
+  frame, optional reference image (image-to-video). Clips land in your journal
+  and can be shared into any room.
 
 ## Setup
 
@@ -41,8 +50,10 @@ cp .env.example .env
 
 1. **Supabase** — create a project, open the SQL editor and run
    [`supabase/schema.sql`](supabase/schema.sql). It creates `profiles`,
-   `messages` and `media_generations`, enables Row Level Security on all
-   three, and adds `messages` to the Realtime publication.
+   `messages`, `films`, `film_contributions` and `media_generations`, enables
+   Row Level Security on all of them, and adds them to the Realtime
+   publication. The file is safe to run again: **re-run it after pulling
+   changes** to pick up new tables and columns.
 2. **Environment** — fill in `.env` (one file at the repository root, read by
    both client and server):
 
@@ -54,6 +65,7 @@ cp .env.example .env
    | `HIGGSFIELD_API_KEY` | server | **Secret.** Key id (or the whole `id:secret` pair) |
    | `HIGGSFIELD_API_SECRET` | server | **Secret.** Key secret, if not included above |
    | `HIGGSFIELD_T2V_MODEL` / `HIGGSFIELD_I2V_MODEL` | server | Optional model ids — see the note below |
+   | `ANTHROPIC_API_KEY` | server | **Secret, optional.** Lets Claude write the scene draft from a room's material. Without it the material is stitched together for the room to edit |
    | `HIGGSFIELD_MOCK` | server | `true` simulates generation without calling Higgsfield |
    | `PUBLIC_API_URL` + `HIGGSFIELD_WEBHOOK_SECRET` | server | Optional: enable completion webhooks |
    | `CLIENT_ORIGIN` | server | Allowed browser origin(s) when client and API are on different hosts |
@@ -105,7 +117,19 @@ checks, retries transient failures with backoff, never overwrites a final
 state, and marks jobs that never finish as failed after 20 minutes. The
 optional webhook only triggers a status re-check; its payload is never trusted.
 
-Limits: 2 jobs in progress and 20 submissions per hour, per user.
+A shared film goes through the same pipeline via `POST /api/films/:id/generate`;
+anyone in the room can follow its progress, and on completion the server posts
+it into the room.
+
+Limits: 2 jobs in progress and 20 submissions per hour per user, and one job at
+a time per film.
+
+## Privacy note on scene drafts
+
+With `ANTHROPIC_API_KEY` set, drafting sends the film's title and the gathered
+material (the notes and the specific messages people pulled in, with
+usernames) to Anthropic. Nothing else from the conversation is sent, and
+nothing is sent when the key is unset.
 
 ## Deploying to Vercel
 

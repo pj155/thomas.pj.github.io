@@ -7,12 +7,15 @@ import { config as defaultConfig, missingConfig } from './config.js';
 import { HttpError } from './errors.js';
 import { createHiggsfieldClient, createMockHiggsfieldClient } from './higgsfield.js';
 import { requireUser } from './middleware/auth.js';
-import { generationsRouter } from './routes/generations.js';
+import { createDrafter } from './draft.js';
+import { createGenerationService } from './generationService.js';
+import { filmsRouter } from './routes/films.js';
+import { generationLimiter, generationsRouter } from './routes/generations.js';
 
 /**
  * Build the Express app. Dependencies can be injected for tests.
  */
-export function createApp({ config = defaultConfig, supabase, higgsfield } = {}) {
+export function createApp({ config = defaultConfig, supabase, higgsfield, draftBrief } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -51,7 +54,7 @@ export function createApp({ config = defaultConfig, supabase, higgsfield } = {})
   );
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, mock: config.higgsfield.mock });
+    res.json({ ok: true, mock: config.higgsfield.mock, aiDrafts: !!config.anthropic?.apiKey });
   });
 
   // Refuse generation routes cleanly when secrets are missing.
@@ -62,7 +65,13 @@ export function createApp({ config = defaultConfig, supabase, higgsfield } = {})
     next();
   });
 
-  app.use('/api', generationsRouter({ getSupabase, higgsfield: hf, config, requireUser: requireUser(getSupabase) }));
+  const service = createGenerationService({ getSupabase, higgsfield: hf, config });
+  const drafter = draftBrief || createDrafter({ apiKey: config.anthropic?.apiKey, model: config.anthropic?.model });
+  const auth = requireUser(getSupabase);
+  const limiter = generationLimiter(); // shared: solo and film generations count together
+
+  app.use('/api', generationsRouter({ getSupabase, higgsfield: hf, config, requireUser: auth, service, limiter }));
+  app.use('/api', filmsRouter({ getSupabase, config, requireUser: auth, service, draftBrief: drafter, limiter }));
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found.', 'not_found')));
 

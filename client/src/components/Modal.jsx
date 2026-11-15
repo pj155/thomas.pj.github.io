@@ -34,7 +34,7 @@ export function Modal({ title, onClose, children }) {
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 24, opacity: 0 }}
       >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-surface px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-5 py-3">
           <h3 className="text-xl">{title}</h3>
           <button type="button" className="btn-quiet" onClick={onClose} aria-label="Close">
             <X size={18} aria-hidden="true" />

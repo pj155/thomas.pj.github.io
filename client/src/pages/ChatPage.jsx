@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Clapperboard, Lightbulb, Menu, ScrollText, Send, Shuffle, Trash2, Wifi, WifiOff } from 'lucide-react';
+import { Check, Clapperboard, Film, Lightbulb, Menu, ScrollText, Send, Shuffle, Trash2, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDirectory, useProfiles } from '../hooks/useProfiles';
 import { useRoomMessages } from '../hooks/useRoomMessages';
+import { useFilmContributions, useRoomFilms } from '../hooks/useFilms';
+import { FilmsPanel } from '../components/FilmsPanel';
 import { PROMPTS, ROOMS, dmPartnerId, dmRoomId, isDm } from '../lib/rooms';
 import { friendlyError } from '../lib/supabase';
 import { Badge } from '../components/Motif';
@@ -73,7 +75,8 @@ function RoomList({ roomId, onSelect, people, loadingPeople, onEncounter, selfId
   );
 }
 
-function Message({ message, sender, own, onDelete }) {
+function Message({ message, sender, own, onDelete, onAddToFilm, inFilm, filmTitle }) {
+  const canAdd = message.card_data?.type !== 'video';
   return (
     <motion.li
       layout="position"
@@ -90,16 +93,35 @@ function Message({ message, sender, own, onDelete }) {
           <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
             {timeLabel(message.created_at)}
           </time>
-          {own && (
-            <button
-              type="button"
-              onClick={() => onDelete(message.id)}
-              aria-label="Delete message"
-              className="ml-auto rounded p-1 text-muted opacity-0 hover:text-red-700 focus:opacity-100 group-hover:opacity-100"
-            >
-              <Trash2 size={14} aria-hidden="true" />
-            </button>
-          )}
+          <span className="ml-auto flex shrink-0 items-center">
+            {canAdd &&
+              (inFilm ? (
+                <span className="flex items-center gap-0.5 rounded p-1 text-xs text-accent" title={`In “${filmTitle}”`}>
+                  <Check size={13} aria-hidden="true" /> <span className="sr-only">Already in the film</span>
+                  <Film size={13} aria-hidden="true" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onAddToFilm(message.id)}
+                  aria-label={filmTitle ? `Add to the film “${filmTitle}”` : 'Add to a film'}
+                  title={filmTitle ? `Add to “${filmTitle}”` : 'Add to a film'}
+                  className="rounded p-1 text-muted hover:text-accent focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <Film size={14} aria-hidden="true" />
+                </button>
+              ))}
+            {own && (
+              <button
+                type="button"
+                onClick={() => onDelete(message.id)}
+                aria-label="Delete message"
+                className="rounded p-1 text-muted hover:text-red-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
         </p>
         {message.content && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.content}</p>}
         {message.card_data && (
@@ -144,7 +166,23 @@ export default function ChatPage({ onOpenStudio }) {
   const { messages, loading, error, live, send, remove } = useRoomMessages(roomId, user.id);
   const { people, loading: loadingPeople } = useDirectory(user.id);
 
-  const senderIds = useMemo(() => [...new Set(messages.map((m) => m.sender_id))], [messages]);
+  const filmsState = useRoomFilms(roomId, user.id);
+  const [activeFilmId, setActiveFilmId] = useState(null);
+  const material = useFilmContributions(activeFilmId, user.id);
+  const [panel, setPanel] = useState('films'); // 'films' | 'kept'
+  const activeFilm = filmsState.films.find((f) => f.id === activeFilmId) || null;
+  const inFilm = useMemo(() => new Set(material.contributions.map((c) => c.source_message_id).filter(Boolean)), [material.contributions]);
+
+  const senderIds = useMemo(
+    () => [
+      ...new Set([
+        ...messages.map((m) => m.sender_id),
+        ...filmsState.films.flatMap((f) => [f.created_by, f.brief_updated_by]),
+        ...material.contributions.flatMap((c) => [c.author_id, c.source?.sender_id]),
+      ].filter(Boolean)),
+    ],
+    [messages, filmsState.films, material.contributions],
+  );
   const partnerId = isDm(roomId) ? dmPartnerId(roomId, user.id) : null;
   const profileOf = useProfiles(partnerId ? [...senderIds, partnerId] : senderIds);
   const lookup = (id) => (id === user.id ? profile : profileOf(id));
@@ -179,6 +217,7 @@ export default function ChatPage({ onOpenStudio }) {
   const inputRef = useRef(null);
   const selectRoom = (id) => {
     setRoomId(id);
+    setActiveFilmId(null);
     setDialog(null);
     setSendError(null);
   };
@@ -216,6 +255,26 @@ export default function ChatPage({ onOpenStudio }) {
     await send({ card });
   };
 
+  const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
+  const showFilms = () => {
+    setPanel('films');
+    if (!isWide()) setDialog('films');
+  };
+
+  // Pull one message into the film being worked on; with none open, go and pick one.
+  async function addToFilm(messageId) {
+    if (!activeFilm) {
+      setSendError(null);
+      showFilms();
+      return;
+    }
+    try {
+      await material.addMessages([messageId]);
+    } catch (err) {
+      setSendError(friendlyError(err, 'Could not add that to the film.'));
+    }
+  }
+
   async function deleteMessage(id) {
     try {
       await remove(id);
@@ -235,8 +294,20 @@ export default function ChatPage({ onOpenStudio }) {
     />
   );
 
+  const filmsPanel = (
+    <FilmsPanel
+      state={filmsState}
+      material={material}
+      activeFilmId={activeFilmId}
+      onOpen={setActiveFilmId}
+      recentMessages={messages}
+      profileOf={lookup}
+      selfId={user.id}
+    />
+  );
+
   return (
-    <div className="mx-auto grid h-full max-w-7xl grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)] lg:grid-cols-[250px_minmax(0,1fr)_320px]">
+    <div className="mx-auto grid h-full max-w-[1500px] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)] lg:grid-cols-[230px_minmax(0,1fr)_380px]">
       <aside className="scroll-thin hidden overflow-y-auto border-r border-line bg-surface/70 p-3 md:block">{roomList}</aside>
 
       <section className="flex min-h-0 flex-col" aria-label={title}>
@@ -256,7 +327,11 @@ export default function ChatPage({ onOpenStudio }) {
             {live ? <Wifi size={14} aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}
             {live ? 'Live' : 'Connecting'}
           </span>
-          <button type="button" className="btn-ghost lg:hidden" onClick={() => setDialog('cards')}>
+          <button type="button" className="btn-primary px-3 lg:hidden" onClick={() => setDialog('films')}>
+            <Clapperboard size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Films</span> {filmsState.films.length || ''}
+          </button>
+          <button type="button" className="btn-ghost px-3 lg:hidden" onClick={() => setDialog('cards')}>
             <ScrollText size={15} aria-hidden="true" />
             <span className="hidden sm:inline">Kept</span> {cards.length || ''}
           </button>
@@ -281,7 +356,16 @@ export default function ChatPage({ onOpenStudio }) {
           ) : (
             <ul className="space-y-4">
               {messages.map((m) => (
-                <Message key={m.id} message={m} sender={lookup(m.sender_id)} own={m.sender_id === user.id} onDelete={deleteMessage} />
+                <Message
+                  key={m.id}
+                  message={m}
+                  sender={lookup(m.sender_id)}
+                  own={m.sender_id === user.id}
+                  onDelete={deleteMessage}
+                  onAddToFilm={addToFilm}
+                  inFilm={inFilm.has(m.id)}
+                  filmTitle={activeFilm?.title}
+                />
               ))}
             </ul>
           )}
@@ -340,12 +424,37 @@ export default function ChatPage({ onOpenStudio }) {
         </footer>
       </section>
 
-      <aside className="scroll-thin hidden overflow-y-auto border-l border-line bg-surface/70 p-4 lg:block" aria-label="Kept knowledge">
-        <h3 className="mb-1 flex items-center gap-2 text-xl">
-          <ScrollText size={18} className="text-accent" aria-hidden="true" /> Kept in this room
-        </h3>
-        <p className="mb-4 text-xs text-muted">Cards and films shared here, newest first.</p>
-        <KnowledgeTimeline cards={cards} profileOf={lookup} />
+      <aside className="hidden min-h-0 flex-col border-l border-line bg-surface/70 lg:flex" aria-label="Films and kept knowledge">
+        <div role="tablist" aria-label="Room panel" className="flex shrink-0 border-b border-line">
+          {[
+            { id: 'films', label: 'Films', icon: Clapperboard, count: filmsState.films.length },
+            { id: 'kept', label: 'Kept', icon: ScrollText, count: cards.length },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={panel === t.id}
+              onClick={() => setPanel(t.id)}
+              className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                panel === t.id ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'
+              }`}
+            >
+              <t.icon size={15} aria-hidden="true" /> {t.label}
+              {t.count > 0 && <span className="rounded-full bg-ink/5 px-1.5 text-xs">{t.count}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4" role="tabpanel">
+          {panel === 'films' ? (
+            filmsPanel
+          ) : (
+            <>
+              <p className="mb-4 text-xs text-muted">Cards and films shared here, newest first.</p>
+              <KnowledgeTimeline cards={cards} profileOf={lookup} />
+            </>
+          )}
+        </div>
       </aside>
 
       <AnimatePresence>
@@ -353,6 +462,9 @@ export default function ChatPage({ onOpenStudio }) {
         {dialog === 'video' && <VideoPicker key="video" onClose={() => setDialog(null)} onSubmit={shareCard} onOpenStudio={onOpenStudio} />}
         {dialog === 'rooms' && (
           <Modal key="rooms" title="Conversations" onClose={() => setDialog(null)}>{roomList}</Modal>
+        )}
+        {dialog === 'films' && (
+          <Modal key="films" title="Films" onClose={() => setDialog(null)}>{filmsPanel}</Modal>
         )}
         {dialog === 'cards' && (
           <Modal key="cards" title="Kept in this room" onClose={() => setDialog(null)}>

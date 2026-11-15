@@ -165,7 +165,11 @@ export default function StudioPage() {
               <Clapperboard size={24} className="text-accent" aria-hidden="true" /> Studio
             </h1>
             <p className="mt-1 text-sm text-muted">
-              Describe a festival, ceremony, landscape or craft and Higgsfield will film it as a short cinematic clip.
+              Your solo sketchbook: describe a festival, ceremony, landscape or craft and film it on your own.
+            </p>
+            <p className="mt-2 rounded-lg bg-accent/10 px-3 py-2 text-sm">
+              Making something with others? Open a room in <strong>Exchange</strong> and start a film from the
+              conversation.
             </p>
           </div>
           <div>

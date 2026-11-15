@@ -14,8 +14,8 @@ export function friendlyError(error, fallback = 'Something went wrong. Please tr
   const msg = String(error.message || '');
   if (error.code === '23505') return 'That name is already taken.';
   if (error.code === '42501') return 'You do not have permission to do that.';
-  if (error.code === '42P01' || error.code === 'PGRST205') {
-    return 'The database is not set up yet. Run supabase/schema.sql in your Supabase project.';
+  if (['42P01', 'PGRST205', 'PGRST200', '42703', 'PGRST204'].includes(error.code)) {
+    return 'The database is missing tables. Run the latest supabase/schema.sql in your Supabase SQL editor.';
   }
   if (/invalid login credentials/i.test(msg)) return 'That email and password do not match.';
   if (/already registered/i.test(msg)) return 'An account with that email already exists. Try signing in.';

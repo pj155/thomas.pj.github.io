@@ -44,5 +44,7 @@ export const api = {
   listGenerations: () => unwrap(http.get('/generations')).then((d) => d.generations),
   createGeneration: (body) => unwrap(http.post('/generations', body)).then((d) => d.generation),
   getGeneration: (id) => unwrap(http.get(`/generations/${id}`)),
+  draftFilm: (id) => unwrap(http.post(`/films/${id}/draft`)),
+  generateFilm: (id) => unwrap(http.post(`/films/${id}/generate`)).then((d) => d.generation),
   cancelGeneration: (id) => unwrap(http.post(`/generations/${id}/cancel`)).then((d) => d.generation),
 };
