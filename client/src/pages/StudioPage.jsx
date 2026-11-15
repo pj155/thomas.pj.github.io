@@ -9,7 +9,7 @@ import { friendlyError } from '../lib/supabase';
 import { MotifBand } from '../components/Motif';
 import { ErrorNote, Spinner, timeLabel } from '../components/ui';
 
-const STYLE_TAGS = ['Golden hour', 'Documentary', '35mm film', 'Aerial', 'Slow motion', 'Candlelit', 'Misty dawn', 'Macro detail', 'Vivid colour'];
+const STYLE_TAGS = ['Golden hour', 'Documentary', '35mm film', 'Tracking shot', 'Slow push-in', 'Aerial sweep', 'Handheld', 'Slow motion', 'Candlelit', 'Misty dawn'];
 const IDEAS = [
   'A lantern festival on a wide river at dusk, families releasing paper lights from wooden boats',
   'Weavers at backstrap looms in a highland village, bright wool drying on stone walls',

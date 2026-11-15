@@ -37,6 +37,8 @@ You will get a film title, its length in seconds, and the material a group contr
 
 Write one scene description for a text-to-video model. It should:
 - describe what the camera sees: people, clothing, setting, light, action, in concrete visual terms
+- be full of motion, because video models produce a near-still image unless told what moves: say what the subject is doing with active verbs (hands kneading, skirts turning, steam rising), what moves around them (smoke, cloth, water, crowds, light), and give one clear camera move (slow push-in, tracking alongside, rising crane, orbit, handheld follow)
+- open on a strong establishing image and end on a detail or gesture worth holding
 - weave together what different contributors offered, so each person can recognise their part
 - fit the length: a 5 second clip is one moment; 15 seconds can hold two or three connected beats
 - stay faithful to the specific details given (place names, dishes, garments, materials) and never invent cultural details the contributors did not mention

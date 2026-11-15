@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
+    "higgsfield:check": "node scripts/check-higgsfield.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

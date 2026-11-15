@@ -8,7 +8,7 @@ import { filmStage } from '../hooks/useFilms';
 import { Badge } from './Motif';
 import { ErrorNote, Spinner, timeLabel } from './ui';
 
-const STYLE_TAGS = ['Golden hour', 'Documentary', '35mm film', 'Aerial', 'Slow motion', 'Candlelit', 'Misty dawn', 'Macro detail'];
+const STYLE_TAGS = ['Golden hour', 'Documentary', '35mm film', 'Tracking shot', 'Slow push-in', 'Aerial sweep', 'Handheld', 'Slow motion', 'Candlelit', 'Misty dawn'];
 const STAGE = {
   draft: { label: 'In the making', tone: 'bg-ink/5 text-muted' },
   filming: { label: 'Filming…', tone: 'bg-accent/15 text-accent' },

@@ -17,6 +17,20 @@ function higgsfieldCredential() {
   return `${key}:${secret}`;
 }
 
+// Extra model inputs merged into every Higgsfield request, e.g. {"resolution":"720p","generate_audio":true}.
+function extraInput() {
+  const raw = trim(env.HIGGSFIELD_EXTRA_INPUT);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch {
+    /* fall through */
+  }
+  console.warn('[convoy] HIGGSFIELD_EXTRA_INPUT is not a JSON object; ignoring it.');
+  return {};
+}
+
 export const config = {
   port: Number(env.PORT) || 3001,
   clientOrigins: trim(env.CLIENT_ORIGIN)
@@ -30,7 +44,8 @@ export const config = {
   higgsfield: {
     baseUrl: (trim(env.HIGGSFIELD_BASE_URL) || 'https://api.higgsfield.ai').replace(/\/+$/, ''),
     credential: higgsfieldCredential(),
-    textToVideoModel: trim(env.HIGGSFIELD_T2V_MODEL) || 'kling-video/v2.5-turbo/pro/text-to-video',
+    textToVideoModel: trim(env.HIGGSFIELD_T2V_MODEL) || 'kling-video/v3.0/std/text-to-video',
+    extraInput: extraInput(),
     imageToVideoModel: trim(env.HIGGSFIELD_I2V_MODEL) || 'higgsfield-ai/dop/standard',
     mock: trim(env.HIGGSFIELD_MOCK).toLowerCase() === 'true',
     webhookSecret: trim(env.HIGGSFIELD_WEBHOOK_SECRET),

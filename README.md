@@ -84,21 +84,29 @@ cp .env.example .env
 
    runs the server test suite (API routes against an in-memory Supabase fake, and the Higgsfield client).
 
-### Before your first real generation
+### Going live with Higgsfield
 
-The Higgsfield integration was written against the publicly described request
-lifecycle (submit to `https://api.higgsfield.ai/<model_id>` → `request_id` →
-poll `/requests/<id>/status`, authenticated with `Authorization: Key id:secret`)
-but **has not been exercised against the live API**. Check two things in your
-Higgsfield console:
+1. Create an API key and secret in the Higgsfield console and add credit. The
+   API is pay-as-you-go, billed per second of video.
+2. In `.env` set `HIGGSFIELD_API_KEY`, `HIGGSFIELD_API_SECRET` and
+   `HIGGSFIELD_MOCK=false`.
+3. Run one real test (this generates one 5-second clip and spends credit):
 
-- the model ids — the defaults (`kling-video/v2.5-turbo/pro/text-to-video`,
-  `higgsfield-ai/dop/standard`) may not match your account's catalogue;
-- the input field names for that model — the server sends `prompt`,
-  `duration`, `aspect_ratio` and (image-to-video) `image_url`
-  (`server/src/routes/generations.js`).
+   ```bash
+   npm run higgsfield:check
+   ```
 
-Use `HIGGSFIELD_MOCK=true` to try the whole flow without credits.
+   It prints the raw submit and status responses and tells you what went
+   wrong: a rejected key, an unknown model id, no credit, or an input field
+   the model does not accept.
+4. Restart `npm run dev`.
+
+The model is set with `HIGGSFIELD_T2V_MODEL` (default
+`kling-video/v3.0/std/text-to-video`). The server sends `prompt`, `duration`
+and `aspect_ratio`; add model-specific inputs such as resolution or audio with
+`HIGGSFIELD_EXTRA_INPUT`. Field names and allowed durations differ per model,
+so check the model's page in the Higgsfield docs. The image-to-video default
+(`HIGGSFIELD_I2V_MODEL`) is unverified.
 
 ## How generation works
 

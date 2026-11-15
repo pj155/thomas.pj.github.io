@@ -65,5 +65,6 @@ export function parseGenerationInput(body) {
 export function composePrompt({ prompt, styleTags }) {
   const style = styleTags.length ? ` Style: ${styleTags.join(', ')}.` : '';
   const base = /[.!?]$/.test(prompt) ? prompt : `${prompt}.`;
-  return `${base}${style} Cinematic, authentic and respectful depiction with accurate cultural detail.`;
+  // Video models reward explicit motion: without it they tend to produce a near-still image.
+  return `${base}${style} Cinematic and alive: natural movement in people, fabric, smoke and light, with one smooth, motivated camera move. Authentic, respectful depiction with accurate cultural detail.`;
 }

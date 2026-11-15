@@ -165,6 +165,7 @@ export function createGenerationService({ getSupabase, higgsfield, config }) {
 
     const model = input.imageUrl ? config.higgsfield.imageToVideoModel : config.higgsfield.textToVideoModel;
     const payload = {
+      ...(config.higgsfield.extraInput || {}),
       prompt: composePrompt(input),
       duration: input.duration,
       aspect_ratio: input.aspectRatio,
