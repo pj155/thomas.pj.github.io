@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* Mirrors weddingConfig.theme (config/wedding.config.ts). */
+@theme {
+  --color-ivory: #fbf7ee;
+  --color-gold: #c9a227;
+  --color-gold-deep: #8a6a12;
+  --color-kasavu: #e9d9a6;
+  --color-ink: #2b2118;
+  --color-muted: #6e6256;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--color-ivory); color: var(--color-ink); }
