@@ -92,21 +92,138 @@ export async function presignPut(key: string, contentType: AcceptedImageType, si
     q.set("sig", localSignature(key, contentType, size, exp));
     return { uploadUrl: `/api/upload/${key}?${q}`, publicUrl: publicUrlFor(key), headers };
   }
+  return { uploadUrl: await signR2Put(r2Config(), key, headers, size), publicUrl: publicUrlFor(key), headers };
+}
+
+interface R2Config {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+}
+
+function r2Config(): R2Config {
   const names = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const;
   const missing = names.filter((n) => !env(n));
   if (missing.length) throw new StorageConfigError(`Photo storage isn't set up: ${missing.join(", ")} missing in Vercel's environment variables`);
-  const R2_ACCOUNT_ID = env("R2_ACCOUNT_ID")!;
-  const R2_ACCESS_KEY_ID = env("R2_ACCESS_KEY_ID")!;
-  const R2_SECRET_ACCESS_KEY = env("R2_SECRET_ACCESS_KEY")!;
-  const R2_BUCKET = env("R2_BUCKET")!;
-  const client = new AwsClient({ accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY, service: "s3", region: "auto" });
-  const url = new URL(`https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${key}`);
+  return { accountId: env("R2_ACCOUNT_ID")!, accessKeyId: env("R2_ACCESS_KEY_ID")!, secretAccessKey: env("R2_SECRET_ACCESS_KEY")!, bucket: env("R2_BUCKET")! };
+}
+
+const r2ObjectUrl = (cfg: R2Config, key: string) => `https://${cfg.accountId}.r2.cloudflarestorage.com/${cfg.bucket}/${key}`;
+
+async function signR2Put(cfg: R2Config, key: string, headers: Record<string, string>, size: number): Promise<string> {
+  const client = new AwsClient({ accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, service: "s3", region: "auto" });
+  const url = new URL(r2ObjectUrl(cfg, key));
   url.searchParams.set("X-Amz-Expires", String(UPLOAD_URL_TTL_SECONDS));
   const signed = await client.sign(
     new Request(url, { method: "PUT", headers: { ...headers, "Content-Length": String(size) } }),
     { aws: { signQuery: true, allHeaders: true } },
   );
-  return { uploadUrl: signed.url, publicUrl: publicUrlFor(key), headers };
+  return signed.url;
+}
+
+// ---------------------------------------------------------------- self-test (admin)
+
+export interface StorageCheckStep {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+const CHECK_KEY = "healthcheck/storage-check.txt";
+
+/**
+ * Exercises the real upload path from the server, where R2's error codes are readable.
+ * (In the browser a rejected upload has no CORS headers, so it only looks like "no connection".)
+ */
+export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof fetch = fetch): Promise<StorageCheckStep[]> {
+  const steps: StorageCheckStep[] = [];
+  const timeout = () => AbortSignal.timeout(8_000);
+  let cfg: R2Config;
+  try {
+    if (storageDriver() === "local") return [{ name: "Settings", ok: true, detail: "Using local development storage (no R2 needed)." }];
+    cfg = r2Config();
+    mediaBase();
+    steps.push({ name: "Settings", ok: true, detail: `All five photo-storage settings are present (bucket "${cfg.bucket}").` });
+  } catch (err) {
+    return [{ name: "Settings", ok: false, detail: err instanceof Error ? err.message : String(err) }];
+  }
+
+  const body = `ok ${new Date().toISOString()}`;
+  const headers = { "Content-Type": "text/plain", "Cache-Control": "no-store" };
+  let uploaded = false;
+  try {
+    const res = await fetchImpl(await signR2Put(cfg, CHECK_KEY, headers, Buffer.byteLength(body)), { method: "PUT", headers, body, signal: timeout() });
+    uploaded = res.ok;
+    steps.push({ name: "Upload to R2", ok: res.ok, detail: res.ok ? "R2 accepted a signed test upload." : explainR2Error(res.status, await res.text().catch(() => ""), cfg) });
+  } catch {
+    steps.push({ name: "Upload to R2", ok: false, detail: `Couldn't reach ${cfg.accountId}.r2.cloudflarestorage.com. Check R2_ACCOUNT_ID: it's the 32-character ID in your Cloudflare dashboard address.` });
+  }
+
+  if (uploaded) {
+    const url = publicUrlFor(CHECK_KEY);
+    try {
+      const res = await fetchImpl(`${url}?t=${Date.now()}`, { cache: "no-store", signal: timeout() });
+      const text = res.ok ? await res.text() : "";
+      steps.push(
+        text === body
+          ? { name: "Public photo link", ok: true, detail: "Uploaded photos are viewable at NEXT_PUBLIC_MEDIA_ORIGIN." }
+          : res.ok || res.status === 404
+            ? { name: "Public photo link", ok: false, detail: `NEXT_PUBLIC_MEDIA_ORIGIN doesn't serve bucket "${cfg.bucket}". Use the "Public Development URL" from that bucket's Settings.` }
+            : { name: "Public photo link", ok: false, detail: `The public link answered ${res.status}. Turn on the r2.dev "Public Development URL" in the bucket's Settings.` },
+      );
+    } catch {
+      steps.push({ name: "Public photo link", ok: false, detail: `Couldn't reach ${new URL(url).host}. Check NEXT_PUBLIC_MEDIA_ORIGIN.` });
+    }
+  }
+
+  if (siteOrigin) {
+    try {
+      const res = await fetchImpl(r2ObjectUrl(cfg, CHECK_KEY), {
+        method: "OPTIONS",
+        headers: { Origin: siteOrigin, "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "cache-control,content-type" },
+        signal: timeout(),
+      });
+      const allowOrigin = res.headers.get("access-control-allow-origin");
+      const allowHeaders = (res.headers.get("access-control-allow-headers") ?? "").toLowerCase();
+      const ok =
+        res.ok &&
+        (allowOrigin === siteOrigin || allowOrigin === "*") &&
+        /\bput\b/i.test(res.headers.get("access-control-allow-methods") ?? "") &&
+        (allowHeaders.includes("*") || (allowHeaders.includes("content-type") && allowHeaders.includes("cache-control")));
+      steps.push({
+        name: "Uploads from this site (CORS)",
+        ok,
+        detail: ok
+          ? `Browsers on ${siteOrigin} may upload.`
+          : `Add "${siteOrigin}" to the bucket's CORS policy (AllowedOrigins), with AllowedMethods ["PUT"] and AllowedHeaders ["content-type", "cache-control"].`,
+      });
+    } catch {
+      steps.push({ name: "Uploads from this site (CORS)", ok: false, detail: "Couldn't run the CORS check; try again." });
+    }
+  }
+  return steps;
+}
+
+function explainR2Error(status: number, xml: string, cfg: R2Config): string {
+  const code = /<Code>([^<]+)<\/Code>/.exec(xml)?.[1] ?? "";
+  switch (code) {
+    // R2 answers 401 Unauthorized for an unknown key ID (e.g. from a deleted or re-created token).
+    case "InvalidAccessKeyId":
+    case "Unauthorized":
+      return "Cloudflare doesn't recognise R2_ACCESS_KEY_ID. It may belong to a deleted or re-created token: copy the Access Key ID from your current R2 API token.";
+    case "SignatureDoesNotMatch":
+      return 'R2_SECRET_ACCESS_KEY doesn\'t belong to R2_ACCESS_KEY_ID. Paste the "Secret Access Key" from the same token (not the "Token value").';
+    case "AccessDenied":
+      return `The R2 API token isn't allowed to write to "${cfg.bucket}". Give it "Object Read & Write" for this bucket.`;
+    case "NoSuchBucket":
+      return `There's no bucket named "${cfg.bucket}" in this Cloudflare account. Check R2_BUCKET and R2_ACCOUNT_ID.`;
+    default: {
+      const message = /<Message>([^<]+)<\/Message>/.exec(xml)?.[1];
+      const hint = /access key/i.test(message ?? "") ? " Check R2_ACCESS_KEY_ID." : "";
+      return `R2 refused the test upload (${status}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}).${hint}`;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- local driver

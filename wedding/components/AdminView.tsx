@@ -5,7 +5,7 @@ import { formatStamp, shortTitle } from "@/lib/format";
 import { HttpError, describeError, fetchJson, randomId } from "@/lib/network";
 import type { AdminMessage, AdminPhoto, Page } from "@/lib/types";
 
-type Tab = "messages" | "photos" | "links" | "export";
+type Tab = "messages" | "photos" | "links" | "export" | "setup";
 
 /** Admin calls: GETs retry; PATCH flag updates are idempotent, so they may retry too. */
 function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
@@ -38,7 +38,7 @@ export function AdminView() {
   if (auth === "disabled") return <p className="p-6 text-center text-sm">Admin is disabled: set <code>ADMIN_PIN</code> (4+ characters) on the server.</p>;
   if (auth === "login") return <Login onDone={() => setAuth("ready")} />;
 
-  const tabs: [Tab, string][] = [["messages", "Messages"], ["photos", "Photos"], ["links", "Share links"], ["export", "Export"]];
+  const tabs: [Tab, string][] = [["messages", "Messages"], ["photos", "Photos"], ["links", "Share links"], ["export", "Export"], ["setup", "Setup"]];
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <div className="flex items-center justify-between">
@@ -55,6 +55,7 @@ export function AdminView() {
         {tab === "photos" && <Photos onError={onError} />}
         {tab === "links" && <ShareLinks />}
         {tab === "export" && <Export />}
+        {tab === "setup" && <Setup onError={onError} />}
       </div>
       <p className="mt-6 text-xs text-muted">Changes reach guests within about 40 seconds (edge cache).</p>
     </main>
@@ -255,6 +256,51 @@ function Export() {
         <a className="rounded-full border border-gold-deep px-4 py-1.5 text-gold-deep" href="/api/admin/export?format=urls">Original URLs (TXT)</a>
       </div>
       <p className="text-xs text-muted">Tip: <code>wget -i wedding-photos-*.txt</code> downloads every original.</p>
+    </section>
+  );
+}
+
+interface StorageStep {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+function Setup({ onError }: { onError(e: unknown): string }) {
+  const [steps, setSteps] = useState<StorageStep[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetchJson<{ steps: StorageStep[] }>("/api/admin/storage-check", { method: "POST", credentials: "same-origin" }, { timeoutMs: 40_000, retries: 0 });
+      setSteps(res.steps);
+    } catch (err) {
+      setError(onError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="space-y-3 text-sm">
+      <p>Runs a real test upload from the server and says exactly which photo-storage setting is wrong, if any.</p>
+      <button onClick={() => void run()} disabled={busy} className="rounded-full bg-gold-deep px-4 py-2 text-ivory disabled:opacity-40">{busy ? "Checking…" : "Check photo storage"}</button>
+      {error && <p className="text-red-700">{error}</p>}
+      {steps && (
+        <ul className="divide-y divide-kasavu rounded-xl bg-white">
+          {steps.map((s) => (
+            <li key={s.name} className="flex gap-2 p-3">
+              <span aria-hidden="true" className={s.ok ? "text-green-700" : "text-red-700"}>{s.ok ? "✓" : "✗"}</span>
+              <div>
+                <p className="font-medium">{s.name}<span className="sr-only">{s.ok ? ": passed" : ": failed"}</span></p>
+                <p className="text-muted">{s.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted">The CORS check covers the address this page is open on. Run it once from each site address guests use.</p>
     </section>
   );
 }
