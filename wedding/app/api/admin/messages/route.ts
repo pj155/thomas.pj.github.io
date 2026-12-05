@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { weddingConfig } from "@/config/wedding.config";
+import { coupleTitle } from "@/config/wedding.config";
 import { getDb } from "@/lib/db";
 import { HttpProblem, json, readJson, requireAdmin, route } from "@/lib/http";
 import { adminListMessages, createMessage, setMessageFlags } from "@/lib/repo";
@@ -18,11 +18,10 @@ export const GET = route(async (req: NextRequest) => {
 export const POST = route(async (req: NextRequest) => {
   requireAdmin(req);
   const body = await readJson(req);
-  const { bride, groom } = weddingConfig.couple;
   const { message } = await createMessage(await getDb(), {
     clientId: requireUuid(body.client_id, "client_id"),
     guestToken: COUPLE_TOKEN,
-    guestName: `${bride} & ${groom}`,
+    guestName: coupleTitle(),
     content: requireMessageContent(body.content),
     isPinned: true,
   });

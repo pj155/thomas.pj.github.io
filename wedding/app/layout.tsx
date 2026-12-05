@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { weddingConfig } from "@/config/wedding.config";
+import { coupleTitle, weddingConfig } from "@/config/wedding.config";
 import "./globals.css";
 
-const { bride, groom } = weddingConfig.couple;
+const couple = coupleTitle();
 
 export const metadata: Metadata = {
-  title: { default: `${bride} & ${groom}`, template: `%s · ${bride} & ${groom}` },
-  description: `Wedding of ${bride} & ${groom}: schedule, maps, chat and photos.`,
+  title: { default: couple, template: `%s · ${couple}` },
+  description: `Wedding of ${couple}: schedule, maps, chat and photos.`,
 };
 
 export const viewport: Viewport = {

@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
-  EVENT_IDS, eventEnd, eventStart, eventsChronological, guestNameFromQuery, isEventId,
+  coupleNames, coupleTitle, EVENT_IDS, eventEnd, eventStart, eventsChronological, guestNameFromQuery, isEventId,
   mapsDirectionsUrl, sanitizeGuestName, shareLink, weddingConfig,
 } from "@/config/wedding.config";
 
 describe("wedding config", () => {
+  it("shows the couple in the configured order", () => {
+    expect(coupleNames()).toEqual(["Mathews", "Sona"]);
+    expect(coupleTitle()).toBe("Mathews & Sona");
+    const saved = weddingConfig.couple.order;
+    (weddingConfig.couple as { order: string }).order = "bride-first";
+    try {
+      expect(coupleTitle()).toBe("Sona & Mathews");
+    } finally {
+      (weddingConfig.couple as { order: string }).order = saved;
+    }
+  });
   it("has the four Syrian Christian events with unique ids and valid fields", () => {
     expect(EVENT_IDS).toEqual(["madhuram-veppu", "mothiram-maattal", "holy-matrimony", "reception-feast"]);
     for (const e of weddingConfig.events) {

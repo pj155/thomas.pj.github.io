@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { getEvent, sanitizeGuestName, shareLink, weddingConfig } from "@/config/wedding.config";
+import { coupleTitle, getEvent, sanitizeGuestName, shareLink } from "@/config/wedding.config";
 import { formatStamp, shortTitle } from "@/lib/format";
 import { HttpError, describeError, fetchJson, randomId } from "@/lib/network";
 import type { AdminMessage, AdminPhoto, Page } from "@/lib/types";
@@ -143,7 +143,7 @@ function Messages({ onError }: { onError(e: unknown): string }) {
   return (
     <section>
       <form onSubmit={announce} className="rounded-xl border border-gold bg-kasavu/30 p-3">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={`Pinned announcement from ${weddingConfig.couple.bride} & ${weddingConfig.couple.groom}…`} className="w-full rounded-lg border border-kasavu bg-white px-3 py-2 text-sm" />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={`Pinned announcement from ${coupleTitle()}…`} className="w-full rounded-lg border border-kasavu bg-white px-3 py-2 text-sm" />
         <button disabled={posting || !text.trim()} className="mt-2 rounded-full bg-gold-deep px-4 py-1.5 text-sm text-ivory disabled:opacity-40">Post announcement</button>
       </form>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
@@ -208,9 +208,8 @@ function ShareLinks() {
   const [copied, setCopied] = useState<string | null>(null);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const rows = [...new Set(names.split("\n").map((n) => sanitizeGuestName(n)).filter((n): n is string => !!n))].map((name) => ({ name, link: shareLink(origin, name) }));
-  const { bride, groom } = weddingConfig.couple;
   const whatsapp = (r: { name: string; link: string }) =>
-    `https://wa.me/?text=${encodeURIComponent(`Dear ${r.name}, ${bride} & ${groom} warmly invite you to our wedding. Schedule, directions & photos: ${r.link}`)}`;
+    `https://wa.me/?text=${encodeURIComponent(`Dear ${r.name}, ${coupleTitle()} warmly invite you to our wedding. Schedule, directions & photos: ${r.link}`)}`;
   const copy = async (text: string, key: string) => {
     try {
       await navigator.clipboard.writeText(text);

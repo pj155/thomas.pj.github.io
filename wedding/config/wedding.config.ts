@@ -41,7 +41,13 @@ export interface ThemeTokens {
 }
 
 export interface WeddingConfig {
-  couple: { bride: string; groom: string; hashtag: string };
+  couple: {
+    bride: string;
+    groom: string;
+    hashtag: string;
+    /** Whose name is shown first everywhere (invite, title, calendar, announcements). */
+    order: "groom-first" | "bride-first";
+  };
   /** IANA zone; all event dates/times are local to it. */
   timeZone: "Asia/Kolkata";
   /** Fixed UTC offset for that zone (India has no DST). */
@@ -54,7 +60,7 @@ export interface WeddingConfig {
 }
 
 export const weddingConfig = {
-  couple: { bride: "Anna", groom: "Thomas", hashtag: "#AnnaWedsThomas" }, // PLACEHOLDER
+  couple: { groom: "Mathews", bride: "Sona", hashtag: "#MathewsWedsSona", order: "groom-first" },
   timeZone: "Asia/Kolkata",
   utcOffset: "+05:30",
   defaultGuestName: "Dear Guest",
@@ -128,6 +134,17 @@ export const weddingConfig = {
     },
   ],
 } as const satisfies WeddingConfig;
+
+/** The couple's names in display order, e.g. ["Mathews", "Sona"]. */
+export function coupleNames(): [string, string] {
+  const { bride, groom, order } = weddingConfig.couple;
+  return order === "groom-first" ? [groom, bride] : [bride, groom];
+}
+
+/** "Mathews & Sona" */
+export function coupleTitle(): string {
+  return coupleNames().join(" & ");
+}
 
 export const EVENT_IDS = weddingConfig.events.map((e) => e.id) as readonly EventId[];
 

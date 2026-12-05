@@ -1,5 +1,5 @@
 /** RFC 5545 calendar file for one event (served statically from /ics/[id]). */
-import { eventEnd, eventStart, mapsDirectionsUrl, weddingConfig, type WeddingEvent } from "@/config/wedding.config";
+import { coupleNames, coupleTitle, eventEnd, eventStart, mapsDirectionsUrl, type WeddingEvent } from "@/config/wedding.config";
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -20,7 +20,6 @@ function fold(line: string): string {
 }
 
 export function buildIcs(e: WeddingEvent, now = new Date()): string {
-  const { bride, groom } = weddingConfig.couple;
   const description = [e.malayalamSublabel, `Dress code: ${e.dressCode}`, e.notes, `Directions: ${mapsDirectionsUrl(e)}`]
     .filter(Boolean)
     .join("\n");
@@ -31,11 +30,11 @@ export function buildIcs(e: WeddingEvent, now = new Date()): string {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:${e.id}-${e.date}@${bride.toLowerCase()}-${groom.toLowerCase()}.wedding`,
+    `UID:${e.id}-${e.date}@${coupleNames().join("-").toLowerCase().replace(/[^a-z0-9-]/g, "")}.wedding`,
     `DTSTAMP:${stamp(now)}`,
     `DTSTART:${stamp(eventStart(e))}`,
     `DTEND:${stamp(eventEnd(e))}`,
-    `SUMMARY:${esc(`${e.title} · ${bride} & ${groom}`)}`,
+    `SUMMARY:${esc(`${e.title} · ${coupleTitle()}`)}`,
     `LOCATION:${esc(`${e.venueName}, ${e.address}`)}`,
     `GEO:${e.lat};${e.lng}`,
     `DESCRIPTION:${esc(description)}`,

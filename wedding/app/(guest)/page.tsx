@@ -1,4 +1,4 @@
-import { eventStart, eventsChronological, mapsDirectionsUrl, weddingConfig } from "@/config/wedding.config";
+import { coupleNames, eventStart, eventsChronological, mapsDirectionsUrl, weddingConfig } from "@/config/wedding.config";
 import { Countdown } from "@/components/Countdown";
 import { GuestGreeting } from "@/components/GuestGreeting";
 import { LatestPhotos } from "@/components/LatestPhotos";
@@ -7,16 +7,17 @@ import { formatTime, longDate } from "@/lib/format";
 
 /** Static: rendered once at build, served from the CDN. */
 export default function InvitePage() {
-  const { bride, groom, hashtag } = weddingConfig.couple;
+  const [first, second] = coupleNames();
+  const { hashtag } = weddingConfig.couple;
   return (
     <main className="pt-10">
       <header className="px-5 text-center">
         <Cross />
         <p className="mt-4 text-xs uppercase tracking-[0.25em] text-muted">Together with their families</p>
         <h1 className="mt-3 font-display text-5xl leading-tight text-ink">
-          {bride}
+          {first}
           <span className="block text-3xl text-gold">&amp;</span>
-          {groom}
+          {second}
         </h1>
         <div className="mx-auto mt-6 max-w-xs">
           <GuestGreeting />
