@@ -1,8 +1,6 @@
 import type { NextConfig } from "next";
 import { headerRules } from "./lib/cache-headers";
 
-const mediaOrigin = process.env.NEXT_PUBLIC_MEDIA_ORIGIN;
-
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // lib/db.ts reads the schema at runtime to set up a fresh database.
@@ -12,11 +10,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return headerRules;
   },
-  images: {
-    // Thumbnails are pre-compressed on the client; skip the optimizer to save cold starts.
-    unoptimized: true,
-    remotePatterns: mediaOrigin ? [new URL(`${mediaOrigin.replace(/\/$/, "")}/**`)] : [],
-  },
+  // Thumbnails are pre-compressed on the client and served from the R2 CDN as-is.
+  images: { unoptimized: true },
 };
 
 export default nextConfig;
