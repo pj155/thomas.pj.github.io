@@ -58,4 +58,43 @@ describe("API routes (handlers called directly, real Postgres via PGlite)", () =
     const targets = await ok.json();
     expect(targets.original.publicUrl).toMatch(/^\/api\/media\/photos\/[0-9a-f]{32}\/original\.jpg$/);
   });
+
+  it("names the missing deployment setting instead of a generic 500", async () => {
+    const saved = { ...process.env };
+    const call = () =>
+      uploadUrl.POST(req("/api/upload-url", { client_id: id(3), guest_token: T, files: [{ kind: "original", type: "image/jpeg", size: 1000 }] }), ctx);
+    try {
+      process.env.VERCEL = "1";
+      let res = await call();
+      expect(res.status).toBe(503);
+      expect((await res.json()).message).toContain("R2_ACCOUNT_ID");
+
+      process.env.R2_ACCOUNT_ID = "acct";
+      process.env.R2_ACCESS_KEY_ID = "key";
+      process.env.R2_BUCKET = "wedding-photos ";
+      process.env.NEXT_PUBLIC_MEDIA_ORIGIN = "https://pub-123.r2.dev";
+      res = await call();
+      expect(res.status).toBe(503);
+      const msg = (await res.json()).message;
+      expect(msg).toContain("R2_SECRET_ACCESS_KEY");
+      expect(msg).not.toContain("R2_BUCKET"); // trailing space was trimmed, not "missing"
+
+      process.env.R2_SECRET_ACCESS_KEY = "secret";
+      process.env.NEXT_PUBLIC_MEDIA_ORIGIN = "pub-123.r2.dev";
+      res = await call();
+      expect(res.status).toBe(503);
+      expect((await res.json()).message).toContain("https://pub-");
+
+      process.env.NEXT_PUBLIC_MEDIA_ORIGIN = "https://pub-123.r2.dev/";
+      res = await call();
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.original.publicUrl).toMatch(/^https:\/\/pub-123\.r2\.dev\/photos\//);
+      expect(body.original.uploadUrl).toMatch(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/wedding-photos\/photos\//);
+      expect(new URL(body.original.uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toBe("cache-control;content-length;content-type;host");
+    } finally {
+      for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+      Object.assign(process.env, saved);
+    }
+  });
 });

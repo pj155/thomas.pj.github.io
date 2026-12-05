@@ -31,10 +31,20 @@ export const KEY_RE = /^photos\/[0-9a-f]{32}\/(thumb|original)\.(jpg|png|webp|av
 
 export type StorageDriver = "r2" | "local";
 
+/** A deployment setting is missing or wrong: reported to the uploader by name (no secrets). */
+export class StorageConfigError extends Error {
+  readonly name = "StorageConfigError";
+}
+
+/** Env value with stray whitespace/newlines from copy-paste removed. */
+const env = (name: string): string | undefined => process.env[name]?.trim() || undefined;
+
 export function storageDriver(): StorageDriver {
-  const d = process.env.STORAGE_DRIVER ?? (process.env.R2_ACCOUNT_ID ? "r2" : "local");
-  if (d !== "r2" && d !== "local") throw new Error(`Unknown STORAGE_DRIVER ${d}`);
-  if (d === "local" && process.env.VERCEL) throw new Error("Local storage cannot run on Vercel; configure R2");
+  const d = env("STORAGE_DRIVER") ?? (env("R2_ACCOUNT_ID") ? "r2" : "local");
+  if (d !== "r2" && d !== "local") throw new StorageConfigError(`Unknown STORAGE_DRIVER "${d}"`);
+  if (d === "local" && process.env.VERCEL) {
+    throw new StorageConfigError("Photo storage isn't set up: R2_ACCOUNT_ID is missing in Vercel's environment variables");
+  }
   return d;
 }
 
@@ -52,8 +62,12 @@ export function objectKey(guestToken: string, clientId: string, kind: UploadKind
 
 function mediaBase(): string {
   if (storageDriver() === "local") return "/api/media/";
-  const origin = process.env.NEXT_PUBLIC_MEDIA_ORIGIN;
-  if (!origin?.startsWith("https://")) throw new Error("NEXT_PUBLIC_MEDIA_ORIGIN must be an https URL");
+  // Literal process.env.NEXT_PUBLIC_* so Next.js can inline it at build time.
+  const origin = process.env.NEXT_PUBLIC_MEDIA_ORIGIN?.trim();
+  if (!origin) throw new StorageConfigError("Photo storage isn't set up: NEXT_PUBLIC_MEDIA_ORIGIN is missing");
+  if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(origin)) {
+    throw new StorageConfigError("Photo storage isn't set up: NEXT_PUBLIC_MEDIA_ORIGIN must look like https://pub-….r2.dev");
+  }
   return `${origin.replace(/\/$/, "")}/`;
 }
 
@@ -78,8 +92,13 @@ export async function presignPut(key: string, contentType: AcceptedImageType, si
     q.set("sig", localSignature(key, contentType, size, exp));
     return { uploadUrl: `/api/upload/${key}?${q}`, publicUrl: publicUrlFor(key), headers };
   }
-  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET } = process.env;
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET) throw new Error("R2 is not configured");
+  const names = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const;
+  const missing = names.filter((n) => !env(n));
+  if (missing.length) throw new StorageConfigError(`Photo storage isn't set up: ${missing.join(", ")} missing in Vercel's environment variables`);
+  const R2_ACCOUNT_ID = env("R2_ACCOUNT_ID")!;
+  const R2_ACCESS_KEY_ID = env("R2_ACCESS_KEY_ID")!;
+  const R2_SECRET_ACCESS_KEY = env("R2_SECRET_ACCESS_KEY")!;
+  const R2_BUCKET = env("R2_BUCKET")!;
   const client = new AwsClient({ accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY, service: "s3", region: "auto" });
   const url = new URL(`https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${key}`);
   url.searchParams.set("X-Amz-Expires", String(UPLOAD_URL_TTL_SECONDS));

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE, verifySession } from "./admin-auth";
 import { CACHE_NONE } from "./cache-headers";
 import { ConflictError } from "./repo";
+import { StorageConfigError } from "./storage";
 import { MAX_JSON_BYTES, ValidationError } from "./validation";
 
 export class HttpProblem extends Error {
@@ -72,6 +73,10 @@ export function route<C = unknown>(fn: Handler<C>): Handler<C> {
       if (err instanceof HttpProblem) return problem(err.status, err.code, err.message, err.headers);
       if (err instanceof ValidationError) return problem(400, `invalid_${err.field}`, err.message);
       if (err instanceof ConflictError) return problem(409, "conflict", err.message);
+      if (err instanceof StorageConfigError) {
+        console.error("[api] storage config:", err.message);
+        return problem(503, "storage_not_configured", err.message);
+      }
       console.error("[api]", req.method, req.nextUrl.pathname, err);
       return problem(500, "server_error", "Something went wrong; please try again");
     }
