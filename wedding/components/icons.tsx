@@ -25,6 +25,48 @@ export const IconClose = () => (
 export const IconDownload = () => (
   <svg {...base} aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
 );
-export const Cross = () => (
-  <svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true" className="mx-auto text-gold"><path d="M9 0h4v8h9v4h-9v16H9V12H0V8h9z" fill="currentColor" /></svg>
+/** One budded terminal (the top one; rotated for the side arms): flaring arm, two side buds, a pointed centre bud. */
+const SlivaBud = () => (
+  <>
+    <path d="M55.5 46 64.5 46 67.5 38.5 52.5 38.5Z" />
+    <circle cx="53.6" cy="36.6" r="4.1" />
+    <circle cx="66.4" cy="36.6" r="4.1" />
+    <path d="M60 26C64.8 29.8 65.4 34.4 60 38.6 54.6 34.4 55.2 29.8 60 26Z" />
+  </>
+);
+
+/**
+ * Mar Thoma Sliva (St. Thomas Cross) of the Saint Thomas Christians: a cross with budded arms,
+ * the Holy Spirit as a dove descending upon it, rising from a lotus on the steps of Golgotha.
+ */
+export const StThomasCross = ({ className = "" }: { className?: string }) => (
+  <svg viewBox="0 0 120 156" role="img" aria-label="Mar Thoma Sliva (St. Thomas Cross)" className={`mx-auto text-gold-deep ${className}`}>
+    <g fill="currentColor">
+      {/* dove, descending */}
+      <path d="M56.6 6.6 54.2 1 60 3.2 65.8 1 63.4 6.6Z" />
+      <ellipse cx="60" cy="11.6" rx="3.7" ry="6.4" />
+      <circle cx="60" cy="18.8" r="3" />
+      <path d="M58.7 21.2h2.6L60 24Z" />
+      <path d="M57.5 10C52 4.5 42 1.5 31 3 28.6 5.6 30 8 33 8 32.4 10.6 34.6 11.9 38 11.4 38.2 13.8 40.6 14.9 44 14.2 44.8 16.2 47.2 17 50.5 16.2 52.6 17.6 55 18 57.5 17Z" />
+      <path d="M62.5 10C68 4.5 78 1.5 89 3 91.4 5.6 90 8 87 8 87.6 10.6 85.4 11.9 82 11.4 81.8 13.8 79.4 14.9 76 14.2 75.2 16.2 72.8 17 69.5 16.2 67.4 17.6 65 18 62.5 17Z" />
+      {/* cross with budded arms */}
+      <rect x="55.5" y="42" width="9" height="72" rx="1" />
+      <rect x="30" y="67.5" width="60" height="9" rx="1" />
+      <SlivaBud />
+      <g transform="rotate(-90 60 72)"><SlivaBud /></g>
+      <g transform="rotate(90 60 72)"><SlivaBud /></g>
+      {/* lotus */}
+      <path d="M60 99c-6 8-6 16 0 23 6-7 6-15 0-23Z" />
+      <path d="M58 122.5c-8-4-14-11-16-19 8 2 14 9 16 19Z" />
+      <path d="M62 122.5c8-4 14-11 16-19-8 2-14 9-16 19Z" />
+      <path d="M56 123.5c-10-1-20-6-25-13 9 0 19 5 25 13Z" opacity=".85" />
+      <path d="M64 123.5c10-1 20-6 25-13-9 0-19 5-25 13Z" opacity=".85" />
+      <rect x="38" y="123.5" width="44" height="4" rx="2" />
+      {/* steps of Golgotha */}
+      <rect x="44" y="131" width="32" height="6" rx="1" />
+      <rect x="36" y="139.5" width="48" height="6" rx="1" opacity=".85" />
+      <rect x="28" y="148" width="64" height="6" rx="1" opacity=".7" />
+    </g>
+    <circle cx="60" cy="72" r="2.2" className="fill-ivory" />
+  </svg>
 );

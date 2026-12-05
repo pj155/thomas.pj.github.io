@@ -63,7 +63,8 @@ export const weddingConfig = {
   couple: { groom: "Mathews", bride: "Sona", hashtag: "#MathewsWedsSona", order: "groom-first" },
   timeZone: "Asia/Kolkata",
   utcOffset: "+05:30",
-  defaultGuestName: "Dear Guest",
+  /** Shown after "Dear …" until the guest gives a name. */
+  defaultGuestName: "Guest",
   maxGuestNameLength: 60,
   theme: {
     ivory: "#FBF7EE",
@@ -79,7 +80,7 @@ export const weddingConfig = {
     {
       id: "madhuram-veppu",
       title: "Madhuram Veppu",
-      malayalamSublabel: "മധുരം വെപ്പ്",
+      malayalamSublabel: "മധുരംവെപ്പ്",
       date: "2027-01-13", // PLACEHOLDER
       time: "18:00",
       durationMinutes: 180,
@@ -93,7 +94,7 @@ export const weddingConfig = {
     {
       id: "mothiram-maattal",
       title: "Mothiram Maattal (Betrothal)",
-      malayalamSublabel: "മോതിരം മാറ്റൽ",
+      malayalamSublabel: "മോതിരംമാറ്റൽ",
       date: "2026-12-27", // PLACEHOLDER
       time: "11:00",
       durationMinutes: 120,
@@ -121,7 +122,7 @@ export const weddingConfig = {
     {
       id: "reception-feast",
       title: "Reception & Feast",
-      malayalamSublabel: "സ്വീകരണം · സദ്യ",
+      malayalamSublabel: "വിവാഹസത്കാരം · സദ്യ",
       date: "2027-01-14", // PLACEHOLDER
       time: "12:30",
       durationMinutes: 240,

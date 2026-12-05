@@ -75,3 +75,9 @@ Admin changes reach guests within ~40 s (edge cache).
   XSS/SQL payloads, NUL and bidi characters, Malayalam joiners, length limits in characters, malformed and
   oversized JSON, concurrent retries, 1,500-row pagination under inserts, upload tampering, forged sessions,
   cross-site admin requests, shared login limits, outages and cache headers.
+
+## Malayalam type and the cross
+
+- Malayalam text uses **Rachana** (traditional orthography; Rachana Akshara Vedi / Swathanthra Malayalam Computing, SIL Open Font License 1.1, see `app/fonts/Rachana-LICENSE.txt`). It is self-hosted, applied only to Malayalam characters (`unicode-range`), and loads with `font-display: swap`, so text shows at once on a slow connection.
+- Malayalam event names live in `config/wedding.config.ts` (`malayalamSublabel`). Compound words are written as one word, as in print.
+- The invite's emblem is the Mar Thoma Sliva (St. Thomas Cross), drawn as an SVG in `components/icons.tsx` (`StThomasCross`).

@@ -8,8 +8,13 @@
   --color-kasavu: #e9d9a6;
   --color-ink: #2b2118;
   --color-muted: #6e6256;
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  /* Malayalam first: its unicode-range covers only Malayalam, so Latin falls through. */
+  --font-sans: var(--font-malayalam), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-malayalam), "Cormorant Garamond", Georgia, serif;
 }
+
+/* Malayalam reads small next to Latin at the same size; give it room for its tall conjuncts. */
+:lang(ml) { font-size: 1.08em; line-height: 1.55; }
 
 html { -webkit-text-size-adjust: 100%; }
 body { background: var(--color-ivory); color: var(--color-ink); }
