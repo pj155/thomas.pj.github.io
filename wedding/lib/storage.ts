@@ -111,14 +111,14 @@ function r2Config(): R2Config {
 
 const r2ObjectUrl = (cfg: R2Config, key: string) => `https://${cfg.accountId}.r2.cloudflarestorage.com/${cfg.bucket}/${key}`;
 
-async function signR2Put(cfg: R2Config, key: string, headers: Record<string, string>, size: number): Promise<string> {
+/** Signs Content-Type, Cache-Control and Content-Length; `null` headers signs the host only (the self-test's baseline). */
+async function signR2Put(cfg: R2Config, key: string, headers: Record<string, string> | null, size: number): Promise<string> {
   const client = new AwsClient({ accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, service: "s3", region: "auto" });
   const url = new URL(r2ObjectUrl(cfg, key));
   url.searchParams.set("X-Amz-Expires", String(UPLOAD_URL_TTL_SECONDS));
-  const signed = await client.sign(
-    new Request(url, { method: "PUT", headers: { ...headers, "Content-Length": String(size) } }),
-    { aws: { signQuery: true, allHeaders: true } },
-  );
+  const signed = headers
+    ? await client.sign(new Request(url, { method: "PUT", headers: { ...headers, "Content-Length": String(size) } }), { aws: { signQuery: true, allHeaders: true } })
+    : await client.sign(new Request(url, { method: "PUT" }), { aws: { signQuery: true } });
   return signed.url;
 }
 
@@ -151,13 +151,27 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
 
   const body = `ok ${new Date().toISOString()}`;
   const headers = { "Content-Type": "text/plain", "Cache-Control": "no-store" };
+  const put = async (signedHeaders: Record<string, string> | null) =>
+    fetchImpl(await signR2Put(cfg, CHECK_KEY, signedHeaders, Buffer.byteLength(body)), { method: "PUT", headers, body, signal: timeout() });
   let uploaded = false;
   try {
-    const res = await fetchImpl(await signR2Put(cfg, CHECK_KEY, headers, Buffer.byteLength(body)), { method: "PUT", headers, body, signal: timeout() });
-    uploaded = res.ok;
-    steps.push({ name: "Upload to R2", ok: res.ok, detail: res.ok ? "R2 accepted a signed test upload." : explainR2Error(res.status, await res.text().catch(() => ""), cfg) });
+    // 1) Host-only signature: isolates the keys, token permission and bucket.
+    const base = await put(null);
+    steps.push({ name: "R2 keys & permission", ok: base.ok, detail: base.ok ? "R2 accepted the keys and a test upload to the bucket." : explainR2Error(base.status, await base.text().catch(() => ""), cfg) });
+    if (base.ok) {
+      // 2) Signed exactly as guests' uploads are (type, cache and size locked).
+      const full = await put(headers);
+      uploaded = full.ok;
+      steps.push({
+        name: "Guest-style upload",
+        ok: full.ok,
+        detail: full.ok
+          ? "R2 accepted an upload signed the way guests' phones send photos."
+          : `Your settings are fine, but R2 rejected the upload format the app uses (${full.status} ${await r2Reason(full)}). This is an app problem, not your settings.`,
+      });
+    }
   } catch {
-    steps.push({ name: "Upload to R2", ok: false, detail: `Couldn't reach ${cfg.accountId}.r2.cloudflarestorage.com. Check R2_ACCOUNT_ID: it's the 32-character ID in your Cloudflare dashboard address.` });
+    steps.push({ name: "R2 keys & permission", ok: false, detail: `Couldn't reach ${cfg.accountId}.r2.cloudflarestorage.com. Check R2_ACCOUNT_ID: it's the 32-character ID in your Cloudflare dashboard address.` });
   }
 
   if (uploaded) {
@@ -203,6 +217,11 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
     }
   }
   return steps;
+}
+
+async function r2Reason(res: Response): Promise<string> {
+  const xml = await res.text().catch(() => "");
+  return [/<Code>([^<]+)<\/Code>/.exec(xml)?.[1], /<Message>([^<]+)<\/Message>/.exec(xml)?.[1]].filter(Boolean).join(": ");
 }
 
 function explainR2Error(status: number, xml: string, cfg: R2Config): string {

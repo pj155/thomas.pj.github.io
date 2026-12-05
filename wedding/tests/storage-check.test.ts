@@ -44,7 +44,8 @@ describe("admin photo-storage check", () => {
     const steps = await checkStorage(ORIGIN, fakeR2(() => new Response(null, { status: 200 })));
     expect(steps.map((s) => [s.name, s.ok])).toEqual([
       ["Settings", true],
-      ["Upload to R2", true],
+      ["R2 keys & permission", true],
+      ["Guest-style upload", true],
       ["Public photo link", true],
       ["Uploads from this site (CORS)", true],
     ]);
@@ -58,11 +59,25 @@ describe("admin photo-storage check", () => {
     ["NoSuchBucket", "R2_BUCKET"],
   ])("explains R2 %s by naming the setting to fix", async (code, hint) => {
     const steps = await checkStorage(ORIGIN, fakeR2(() => r2Error(code)));
-    const upload = steps.find((s) => s.name === "Upload to R2")!;
+    const upload = steps.find((s) => s.name === "R2 keys & permission")!;
     expect(upload.ok).toBe(false);
     expect(upload.detail).toContain(hint);
     expect(upload.detail).not.toContain("secret"); // never echoes the secret value
-    expect(steps.some((s) => s.name === "Public photo link")).toBe(false);
+    expect(steps.some((s) => s.name === "Guest-style upload" || s.name === "Public photo link")).toBe(false);
+  });
+
+  it("tells an app-side signing problem apart from wrong settings", async () => {
+    const pickyR2 = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const signed = new URL(String(input)).searchParams.get("X-Amz-SignedHeaders");
+      if (init?.method === "PUT") return signed === "host" ? new Response(null, { status: 200 }) : r2Error("SignatureDoesNotMatch");
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    const steps = await checkStorage(null, pickyR2);
+    expect(steps.find((s) => s.name === "R2 keys & permission")?.ok).toBe(true);
+    const guest = steps.find((s) => s.name === "Guest-style upload")!;
+    expect(guest.ok).toBe(false);
+    expect(guest.detail).toContain("app problem");
+    expect(guest.detail).toContain("SignatureDoesNotMatch");
   });
 
   it("flags a public URL for another bucket, and a site missing from CORS", async () => {
