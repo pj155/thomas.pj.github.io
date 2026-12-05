@@ -25,7 +25,11 @@ export class TimeoutError extends Error {
 }
 export class NetworkError extends Error {
   readonly name = "NetworkError";
-  constructor(readonly cause?: unknown) {
+  /** `description` replaces "No connection" in the UI, e.g. to name which host failed. */
+  constructor(
+    readonly cause?: unknown,
+    readonly description?: string,
+  ) {
     super("Network request failed");
   }
 }
@@ -66,7 +70,7 @@ export function describeError(err: unknown): string {
     }
     return err.message;
   }
-  if (err instanceof NetworkError) return "No connection";
+  if (err instanceof NetworkError) return err.description ?? "No connection";
   if (err instanceof TimeoutError) return "Connection timed out";
   return err instanceof Error ? err.message : String(err);
 }
@@ -191,10 +195,11 @@ export async function resilientFetch(
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await attemptFetch(input, init, timeoutMs, signal, fetchImpl);
-      if (attempt > 0) connection.reportRecovered();
+      connection.reportRecovered();
       return res;
     } catch (error) {
       if (error instanceof TimeoutError || error instanceof NetworkError) connection.reportFailure();
+      else if (error instanceof HttpError) connection.reportRecovered();
       if (!retryAllowed || attempt >= retries || !isRetryable(error)) throw error;
       const backoff = backoffDelay(attempt, baseDelayMs, maxDelayMs, random);
       const delayMs =
@@ -264,6 +269,7 @@ class ConnectionStore {
     this.update();
   }
   reportRecovered(): void {
+    if (this.failedSinceSuccess === 0) return;
     this.failedSinceSuccess = 0;
     this.update();
   }

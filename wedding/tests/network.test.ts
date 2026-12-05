@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AbortedError, HttpError, NetworkError, RetryQueue, TimeoutError, backoffDelay, connection,
-  parseRetryAfter, resilientFetch, type KeyValueStorage,
+  describeError, parseRetryAfter, resilientFetch, type KeyValueStorage,
 } from "@/lib/network";
 
 const ok = (body = "{}") => new Response(body, { status: 200 });
@@ -84,6 +84,20 @@ describe("resilientFetch", () => {
     unsub();
     expect(seen.has("offline")).toBe(true);
     expect(connection.getSnapshot().status).toBe("online");
+  });
+  it("any answer from the server clears 'offline', even a first-try success or an HTTP error", async () => {
+    for (let i = 0; i < 3; i++) connection.reportFailure();
+    expect(connection.getSnapshot().status).toBe("offline");
+    await resilientFetch("/x", undefined, { ...fast, fetchImpl: vi.fn().mockResolvedValue(ok()) });
+    expect(connection.getSnapshot().status).toBe("online");
+    for (let i = 0; i < 3; i++) connection.reportFailure();
+    const notFound = vi.fn().mockResolvedValue(new Response("{}", { status: 404 }));
+    await expect(resilientFetch("/x", undefined, { ...fast, fetchImpl: notFound })).rejects.toBeInstanceOf(HttpError);
+    expect(connection.getSnapshot().status).toBe("online");
+  });
+  it("can name the unreachable host instead of 'No connection'", () => {
+    expect(describeError(new NetworkError())).toBe("No connection");
+    expect(describeError(new NetworkError(undefined, "Couldn't reach photo storage"))).toBe("Couldn't reach photo storage");
   });
 });
 

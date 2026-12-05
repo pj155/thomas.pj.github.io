@@ -99,7 +99,9 @@ export async function presignPut(key: string, contentType: AcceptedImageType, si
     q.set("sig", localSignature(key, contentType, size, exp));
     return { uploadUrl: `/api/upload/${key}?${q}`, publicUrl: publicUrlFor(key), headers };
   }
-  return { uploadUrl: await signR2Put(r2Config(), key, headers, size), publicUrl: publicUrlFor(key), headers };
+  const cfg = r2Config();
+  await ensureR2AcceptsKeys(cfg);
+  return { uploadUrl: await signR2Put(cfg, key, headers, size), publicUrl: publicUrlFor(key), headers };
 }
 
 interface R2Config {
@@ -113,7 +115,70 @@ function r2Config(): R2Config {
   const names = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const;
   const missing = names.filter((n) => !env(n));
   if (missing.length) throw new StorageConfigError(`Photo storage isn't set up: ${missing.join(", ")} missing in Vercel's environment variables`);
-  return { accountId: env("R2_ACCOUNT_ID")!, accessKeyId: env("R2_ACCESS_KEY_ID")!, secretAccessKey: env("R2_SECRET_ACCESS_KEY")!, bucket: env("R2_BUCKET")! };
+  const cfg = { accountId: env("R2_ACCOUNT_ID")!, accessKeyId: env("R2_ACCESS_KEY_ID")!, secretAccessKey: env("R2_SECRET_ACCESS_KEY")!, bucket: env("R2_BUCKET")! };
+  // Shapes R2 itself requires; caught here they're named, instead of surfacing in the
+  // browser as a bare "no connection" (e.g. a dashboard URL pasted as the account ID).
+  const shape = (name: string, value: string, re: RegExp, want: string, extra = "") =>
+    re.test(value) ? [] : [`${name} should be ${want} but has ${value.length} characters${extra}`];
+  const wrong = [
+    ...shape("R2_ACCOUNT_ID", cfg.accountId, /^[0-9a-f]{32}$/i, "the 32-character ID from your Cloudflare dashboard address"),
+    ...shape("R2_ACCESS_KEY_ID", cfg.accessKeyId, /^[0-9a-z]{32}$/i, "32 letters and digits"),
+    ...shape("R2_SECRET_ACCESS_KEY", cfg.secretAccessKey, /^[0-9a-z]{64}$/i, "64 letters and digits", ' (use the "Secret Access Key", not the "Token value")'),
+    ...(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(cfg.bucket) ? [] : ["R2_BUCKET isn't a valid bucket name (lowercase letters, digits and hyphens)"]),
+  ];
+  if (wrong.length) throw new StorageConfigError(`Photo storage isn't set up: ${wrong.join("; ")}.`);
+  return cfg;
+}
+
+// ---------------------------------------------------------------- key verification
+
+const KEYS_OK_MS = 10 * 60_000;
+const KEYS_BAD_MS = 60_000;
+let probeFetch: typeof fetch | null = (input, init) => fetch(input, init);
+let probeState: { until: number; error?: StorageConfigError } = { until: 0 };
+let probeInflight: Promise<void> | null = null;
+
+/** Test hook: a fake R2, or null to skip verification. */
+export function setStorageProbe(impl: typeof fetch | null): void {
+  probeFetch = impl;
+  probeState = { until: 0 };
+  probeInflight = null;
+}
+
+/**
+ * Before handing out upload links, confirm once per instance (cached) that R2 accepts
+ * the keys. A rejected browser upload has no CORS headers, so without this a wrong key
+ * looks like "no connection" on every phone; here R2's answer is readable and named.
+ * R2 outages and network blips don't block uploads: only a definite 4xx does.
+ */
+async function ensureR2AcceptsKeys(cfg: R2Config): Promise<void> {
+  const fetchImpl = probeFetch;
+  if (!fetchImpl) return;
+  if (Date.now() < probeState.until) {
+    if (probeState.error) throw probeState.error;
+    return;
+  }
+  probeInflight ??= (async () => {
+    try {
+      const res = await fetchImpl(await signR2Put(cfg, CHECK_KEY, null, 2), {
+        method: "PUT",
+        headers: { "Content-Type": "text/plain" },
+        body: "ok",
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) probeState = { until: Date.now() + KEYS_OK_MS };
+      else if (res.status >= 400 && res.status < 500) {
+        const why = explainR2Error(res.status, await res.text().catch(() => ""), cfg);
+        probeState = { until: Date.now() + KEYS_BAD_MS, error: new StorageConfigError(`Photo storage rejected the upload keys: ${why}`) };
+      }
+    } catch {
+      /* unreachable or slow: let this upload try anyway */
+    } finally {
+      probeInflight = null;
+    }
+  })();
+  await probeInflight;
+  if (probeState.error && Date.now() < probeState.until) throw probeState.error;
 }
 
 const r2ObjectUrl = (cfg: R2Config, key: string) => `https://${cfg.accountId}.r2.cloudflarestorage.com/${cfg.bucket}/${key}`;
@@ -164,7 +229,7 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
   try {
     // 1) Host-only signature: isolates the keys, token permission and bucket.
     const base = await put(null);
-    steps.push({ name: "R2 keys & permission", ok: base.ok, detail: base.ok ? "R2 accepted the keys and a test upload to the bucket." : [explainR2Error(base.status, await base.text().catch(() => ""), cfg), ...formatHints(cfg)].join(" ") });
+    steps.push({ name: "R2 keys & permission", ok: base.ok, detail: base.ok ? "R2 accepted the keys and a test upload to the bucket." : explainR2Error(base.status, await base.text().catch(() => ""), cfg) });
     if (base.ok) {
       // 2) Signed exactly as guests' uploads are (type, cache and size locked).
       const full = await put(headers);
@@ -224,20 +289,6 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
     }
   }
   return steps;
-}
-
-/** Shape checks shown only after R2 rejects the keys (lengths only, never the values). */
-function formatHints(cfg: R2Config): string[] {
-  const hex = (name: string, value: string, len: number, extra = "") =>
-    new RegExp(`^[0-9a-f]{${len}}$`, "i").test(value)
-      ? []
-      : [`Also, ${name} doesn't look right: it has ${value.length} characters, but should be ${len} letters a–f and digits.${extra}`];
-  return [
-    ...hex("R2_ACCOUNT_ID", cfg.accountId, 32),
-    ...hex("R2_ACCESS_KEY_ID", cfg.accessKeyId, 32),
-    ...hex("R2_SECRET_ACCESS_KEY", cfg.secretAccessKey, 64, ' (The "Token value" goes nowhere; use the "Secret Access Key".)'),
-    ...(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(cfg.bucket) ? [] : [`Also, R2_BUCKET "${cfg.bucket}" isn't a valid bucket name (lowercase letters, digits and hyphens only).`]),
-  ];
 }
 
 async function r2Reason(res: Response): Promise<string> {

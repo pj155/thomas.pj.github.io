@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { openPglite, setDb } from "@/lib/db";
+import { setStorageProbe } from "@/lib/storage";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { CACHE_FEED, CACHE_NONE } from "@/lib/cache-headers";
 import * as messages from "@/app/api/messages/route";
@@ -13,7 +14,10 @@ const req = (path: string, body?: unknown) =>
   new NextRequest(`http://test${path}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const ctx = {} as never;
 
-beforeAll(async () => setDb(await openPglite("memory")));
+beforeAll(async () => {
+  setDb(await openPglite("memory"));
+  setStorageProbe(null); // no real R2 calls from tests
+});
 afterAll(() => setDb(undefined));
 beforeEach(() => resetRateLimits());
 
@@ -69,8 +73,8 @@ describe("API routes (handlers called directly, real Postgres via PGlite)", () =
       expect(res.status).toBe(503);
       expect((await res.json()).message).toContain("R2_ACCOUNT_ID");
 
-      process.env.R2_ACCOUNT_ID = "acct";
-      process.env.R2_ACCESS_KEY_ID = "key";
+      process.env.R2_ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
+      process.env.R2_ACCESS_KEY_ID = "k".repeat(32);
       process.env.R2_BUCKET = "wedding-photos ";
       process.env.NEXT_PUBLIC_MEDIA_ORIGIN = "https://pub-123.r2.dev";
       res = await call();
@@ -79,7 +83,7 @@ describe("API routes (handlers called directly, real Postgres via PGlite)", () =
       expect(msg).toContain("R2_SECRET_ACCESS_KEY");
       expect(msg).not.toContain("R2_BUCKET"); // trailing space was trimmed, not "missing"
 
-      process.env.R2_SECRET_ACCESS_KEY = "secret";
+      process.env.R2_SECRET_ACCESS_KEY = "s".repeat(64);
       process.env.NEXT_PUBLIC_MEDIA_ORIGIN = "pub-123.r2.dev";
       res = await call();
       expect(res.status).toBe(503);
@@ -90,7 +94,7 @@ describe("API routes (handlers called directly, real Postgres via PGlite)", () =
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.original.publicUrl).toMatch(/^https:\/\/pub-123\.r2\.dev\/photos\//);
-      expect(body.original.uploadUrl).toMatch(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/wedding-photos\/photos\//);
+      expect(body.original.uploadUrl).toMatch(/^https:\/\/0123456789abcdef0123456789abcdef\.r2\.cloudflarestorage\.com\/wedding-photos\/photos\//);
       expect(new URL(body.original.uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toBe("cache-control;content-length;content-type;host");
     } finally {
       for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];

@@ -1,21 +1,26 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { checkStorage, cleanSetting, presignPut } from "@/lib/storage";
+import { checkStorage, cleanSetting, presignPut, setStorageProbe } from "@/lib/storage";
+import * as uploadUrl from "@/app/api/upload-url/route";
 import * as storageCheck from "@/app/api/admin/storage-check/route";
 
 const saved = { ...process.env };
 const ORIGIN = "https://mathews-sona.example";
+const ACCT = "0123456789abcdef0123456789abcdef";
+const SECRET = "s".repeat(64);
 
 beforeEach(() => {
+  setStorageProbe(null);
   Object.assign(process.env, {
     VERCEL: "1",
-    R2_ACCOUNT_ID: "acct",
-    R2_ACCESS_KEY_ID: "key",
-    R2_SECRET_ACCESS_KEY: "secret",
+    R2_ACCOUNT_ID: ACCT,
+    R2_ACCESS_KEY_ID: "k".repeat(32),
+    R2_SECRET_ACCESS_KEY: SECRET,
     R2_BUCKET: "wedding-photos",
     NEXT_PUBLIC_MEDIA_ORIGIN: "https://pub-123.r2.dev",
   });
 });
+afterAll(() => setStorageProbe(null));
 afterEach(() => {
   for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
   Object.assign(process.env, saved);
@@ -62,7 +67,7 @@ describe("admin photo-storage check", () => {
     const upload = steps.find((s) => s.name === "R2 keys & permission")!;
     expect(upload.ok).toBe(false);
     expect(upload.detail).toContain(hint);
-    expect(upload.detail).not.toContain("secret"); // never echoes the secret value
+    expect(upload.detail).not.toContain(SECRET); // never echoes the secret value
     expect(steps.some((s) => s.name === "Guest-style upload" || s.name === "Public photo link")).toBe(false);
   });
 
@@ -101,22 +106,54 @@ describe("admin photo-storage check", () => {
     expect(cleanSetting('"wedding-photos"')).toBe("wedding-photos");
     expect(cleanSetting(" \u200B ")).toBeUndefined();
     Object.assign(process.env, {
-      R2_ACCOUNT_ID: "acct\u200B",
+      R2_ACCOUNT_ID: `${ACCT}\u200B`,
       R2_BUCKET: "\u00A0wedding-photos\r\n",
       NEXT_PUBLIC_MEDIA_ORIGIN: "\uFEFFhttps://pub-123.r2.dev/ ",
     });
     const t = await presignPut("photos/0123456789abcdef0123456789abcdef/original.jpg", "image/jpeg", 1000);
-    expect(t.uploadUrl).toMatch(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/wedding-photos\/photos\//);
+    expect(t.uploadUrl.startsWith(`https://${ACCT}.r2.cloudflarestorage.com/wedding-photos/photos/`)).toBe(true);
     expect(t.publicUrl).toMatch(/^https:\/\/pub-123\.r2\.dev\/photos\//);
   });
 
-  it("adds shape hints (lengths, never values) when R2 rejects the keys", async () => {
-    Object.assign(process.env, { R2_ACCOUNT_ID: "a".repeat(32), R2_ACCESS_KEY_ID: "b".repeat(32), R2_SECRET_ACCESS_KEY: "cfTokenValue_0123456789abcdefghijklmnop" });
-    const steps = await checkStorage(null, fakeR2(() => r2Error("SignatureDoesNotMatch")));
-    const detail = steps.find((s) => s.name === "R2 keys & permission")!.detail;
-    expect(detail).toContain("R2_SECRET_ACCESS_KEY doesn't look right: it has 39 characters, but should be 64");
-    expect(detail).not.toContain("R2_ACCESS_KEY_ID doesn't look right");
-    expect(detail).not.toContain("cfTokenValue");
+  it("names a setting with the wrong shape (length only, never the value)", async () => {
+    Object.assign(process.env, { R2_ACCOUNT_ID: "https://dash.cloudflare.com/x/r2", R2_SECRET_ACCESS_KEY: "cfTokenValue_0123456789abcdefghijklmnop" });
+    const [settings] = await checkStorage(null, (() => { throw new Error("no network expected"); }) as typeof fetch);
+    expect(settings!.ok).toBe(false);
+    expect(settings!.detail).toContain("R2_ACCOUNT_ID should be the 32-character ID");
+    expect(settings!.detail).toContain("R2_SECRET_ACCESS_KEY should be 64 letters and digits but has 39 characters");
+    expect(settings!.detail).toContain("Token value");
+    expect(settings!.detail).not.toContain("cfTokenValue");
+    expect(settings!.detail).not.toContain("R2_ACCESS_KEY_ID");
+  });
+
+  it("verifies the keys with R2 before issuing upload links, and names the problem", async () => {
+    const call = (n: number) =>
+      uploadUrl.POST(
+        new NextRequest("http://test/api/upload-url", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ client_id: `00000000-0000-4000-8000-00000000000${n}`, guest_token: "11111111-1111-4111-8111-111111111111", files: [{ kind: "original", type: "image/jpeg", size: 1000 }] }),
+        }),
+        {} as never,
+      );
+    const rejecting = vi.fn(async () => r2Error("Unauthorized", 401));
+    setStorageProbe(rejecting as unknown as typeof fetch);
+    const res = await call(1);
+    expect(res.status).toBe(503);
+    expect((await res.json()).message).toContain("R2_ACCESS_KEY_ID");
+    expect((await call(2)).status).toBe(503);
+    expect(rejecting).toHaveBeenCalledTimes(1); // the verdict is cached, not re-probed per upload
+
+    const accepting = vi.fn(async () => new Response(null, { status: 200 }));
+    setStorageProbe(accepting as unknown as typeof fetch);
+    expect((await call(3)).status).toBe(200);
+    expect((await call(4)).status).toBe(200);
+    expect(accepting).toHaveBeenCalledTimes(1);
+
+    setStorageProbe((async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
+    expect((await call(5)).status).toBe(200); // an R2 blip never blocks uploads
+    setStorageProbe(async () => new Response("", { status: 503 }));
+    expect((await call(6)).status).toBe(200);
   });
 
   it("is admin-only", async () => {

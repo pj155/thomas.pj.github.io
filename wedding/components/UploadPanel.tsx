@@ -89,7 +89,9 @@ function UploadRow({ item }: { item: QueueItem<PhotoJob> }) {
     : progress
       ? `Uploading ${pct}%`
       : item.attempts > 0
-        ? `Waiting for signal… (${item.lastError ?? "retrying"})`
+        ? /^(No connection|Connection timed out|Couldn't reach photo storage)$/.test(item.lastError ?? "")
+          ? `Waiting for signal… (${item.lastError})`
+          : `Will retry: ${item.lastError ?? "unknown error"}`
         : "Queued";
   return (
     <li className="flex items-center gap-3">
