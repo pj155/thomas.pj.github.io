@@ -5,6 +5,8 @@ const mediaOrigin = process.env.NEXT_PUBLIC_MEDIA_ORIGIN;
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // lib/db.ts reads the schema at runtime to set up a fresh database.
+  outputFileTracingIncludes: { "/api/**": ["./db/schema.sql"] },
   reactStrictMode: true,
   // /_next/static is already served immutable by Next.js.
   async headers() {

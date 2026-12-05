@@ -1,7 +1,8 @@
 /**
- * Database access. Production: Postgres via DATABASE_URL (use the *pooled*
- * connection string: Supabase port 6543 / Neon "-pooler" host).
- * Development without DATABASE_URL: embedded PGlite in .data/pglite, schema auto-applied.
+ * Database access. Production: Postgres via DATABASE_URL (or POSTGRES_URL, as the
+ * Vercel storage integrations name it). Use the *pooled* connection string.
+ * Development without either: embedded PGlite in .data/pglite.
+ * Either way db/schema.sql is applied automatically when the tables are missing.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,8 +26,16 @@ export function setDb(db: Db | undefined): void {
   g.__weddingDb = db ? Promise.resolve(db) : undefined;
 }
 
+export function schemaSql(): string {
+  return readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8");
+}
+
+/** Present only once the whole of db/schema.sql has run (its last object + latest column). */
+const SCHEMA_READY = `select to_regclass('public.photos_guest_token_idx') is not null
+  and exists (select 1 from information_schema.columns where table_name = 'messages' and column_name = 'is_hidden') as ready`;
+
 async function connect(): Promise<Db> {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
     const { default: postgres } = await import("postgres");
     const sql = postgres(url, {
@@ -35,10 +44,17 @@ async function connect(): Promise<Db> {
       connect_timeout: 10,
       prepare: false, // required behind PgBouncer transaction pooling
     });
-    return {
+    const db: Db = {
       query: async <T,>(text: string, params: unknown[] = []) =>
         (await sql.unsafe(text, params as never[])) as unknown as T[],
     };
+    // One cheap, lock-free check per cold start; DDL only on a fresh database.
+    // The advisory lock stops simultaneous cold starts from racing the CREATEs.
+    const [check] = await db.query<{ ready: boolean }>(SCHEMA_READY);
+    if (!check?.ready && process.env.DB_AUTO_SCHEMA !== "0") {
+      await sql.unsafe(`begin; select pg_advisory_xact_lock(726354); ${schemaSql()}; commit;`).simple();
+    }
+    return db;
   }
   if (process.env.VERCEL) throw new Error("DATABASE_URL is not set");
   return openPglite(process.env.PGLITE_DATA_DIR ?? path.join(process.cwd(), ".data", "pglite"));
@@ -47,6 +63,6 @@ async function connect(): Promise<Db> {
 export async function openPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const pg = dataDir && dataDir !== "memory" ? new PGlite(dataDir) : new PGlite();
-  await pg.exec(readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8"));
+  await pg.exec(schemaSql());
   return { query: async <T,>(text: string, params: unknown[] = []) => (await pg.query<T>(text, params)).rows };
 }
