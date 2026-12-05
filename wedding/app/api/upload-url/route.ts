@@ -4,7 +4,10 @@ import { rateLimit } from "@/lib/rate-limit";
 import { objectKey, presignPut } from "@/lib/storage";
 import type { UploadKind, UploadUrlResponse } from "@/lib/types";
 import { MAX_UPLOAD_BYTES, THUMB_MAX_BYTES, isAcceptedImageType } from "@/lib/upload-limits";
-import { requireUuid } from "@/lib/validation";
+import { requireGuestToken, requireUuid } from "@/lib/validation";
+
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
 
 const LIMITS: Record<UploadKind, number> = { thumb: THUMB_MAX_BYTES, original: MAX_UPLOAD_BYTES };
 
@@ -14,7 +17,7 @@ const LIMITS: Record<UploadKind, number> = { thumb: THUMB_MAX_BYTES, original: M
  */
 export const POST = route(async (req: NextRequest) => {
   const body = await readJson(req);
-  const guestToken = requireUuid(body.guest_token, "guest_token");
+  const guestToken = requireGuestToken(body.guest_token);
   const clientId = requireUuid(body.client_id, "client_id");
   const rl = rateLimit(`upload:${guestToken}`, 120, 10 * 60_000);
   if (!rl.ok) throw tooMany(rl.retryAfterMs);

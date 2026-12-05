@@ -44,3 +44,22 @@ CREATE INDEX IF NOT EXISTS photos_event_id_idx
   ON photos (event_id, created_at DESC, id DESC) WHERE NOT is_hidden;
 CREATE INDEX IF NOT EXISTS photos_guest_token_idx
   ON photos (guest_token, created_at DESC, id DESC);
+
+-- Admin lists include hidden rows, which the partial indexes above leave out.
+CREATE INDEX IF NOT EXISTS messages_admin_idx ON messages (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS photos_admin_idx ON photos (created_at DESC, id DESC);
+
+-- Values the app manages itself, e.g. which version of this file has been applied.
+CREATE TABLE IF NOT EXISTS app_settings (
+  key   text PRIMARY KEY,
+  value text NOT NULL
+);
+
+-- Shared rate-limit counters: every server instance sees the same count
+-- (used where an in-memory, per-instance limit is not enough, e.g. admin login).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key          text        NOT NULL,
+  window_start timestamptz NOT NULL,
+  count        integer     NOT NULL,
+  PRIMARY KEY (key, window_start)
+);

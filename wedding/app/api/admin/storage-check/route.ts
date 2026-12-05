@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { json, requireAdmin, route } from "@/lib/http";
 import { checkStorage } from "@/lib/storage";
 
+export const maxDuration = 40;
+
 /** POST because it writes a small test file to the bucket. */
 export const POST = route(async (req: NextRequest) => {
   requireAdmin(req);

@@ -185,10 +185,9 @@ export function sanitizeGuestName(raw: string | null | undefined): string | null
     .normalize("NFC")
     .replace(/[^\p{L}\p{M}\p{N} .'&-]/gu, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, weddingConfig.maxGuestNameLength)
     .trim();
-  return /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : null;
+  const cut = Array.from(cleaned).slice(0, weddingConfig.maxGuestNameLength).join("").trim();
+  return /[\p{L}\p{N}]/u.test(cut) ? cut : null;
 }
 
 /** Guest name from a URL search string or URLSearchParams, falling back to the default. */

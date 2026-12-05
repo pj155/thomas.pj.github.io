@@ -6,6 +6,9 @@ import { CACHE_IMMUTABLE } from "@/lib/cache-headers";
 import { HttpProblem, route } from "@/lib/http";
 import { KEY_RE, LOCAL_UPLOAD_DIR, MIME_BY_EXT, storageDriver } from "@/lib/storage";
 
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
+
 type Ctx = { params: Promise<{ key: string[] }> };
 
 export const GET = route<Ctx>(async (_req: NextRequest, { params }) => {

@@ -4,6 +4,9 @@ import { requireAdmin, route } from "@/lib/http";
 import { exportPhotos } from "@/lib/repo";
 import { CACHE_NONE } from "@/lib/cache-headers";
 
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
+
 /** Photo manifest: ?format=json (default) | csv | urls (one original URL per line). */
 export const GET = route(async (req: NextRequest) => {
   requireAdmin(req);

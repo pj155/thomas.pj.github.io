@@ -4,6 +4,9 @@ import { HttpProblem, json, readJson, requireAdmin, route } from "@/lib/http";
 import { adminListPhotos, setPhotoHidden } from "@/lib/repo";
 import { decodeCursor, parseLimit, requireUuid } from "@/lib/validation";
 
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
+
 export const GET = route(async (req: NextRequest) => {
   requireAdmin(req);
   const q = req.nextUrl.searchParams;

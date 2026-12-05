@@ -1,5 +1,5 @@
 /** Input validation shared by API routes (and the client, for instant feedback). */
-import { isEventId, sanitizeGuestName, type EventId } from "@/config/wedding.config";
+import { isEventId, sanitizeGuestName, weddingConfig, type EventId } from "@/config/wedding.config";
 
 export const MESSAGE_MAX_CHARS = 1000;
 export const CAPTION_MAX_CHARS = 280;
@@ -30,13 +30,32 @@ export function requireUuid(v: unknown, field: string): string {
   return v.toLowerCase();
 }
 
+/** Identity of announcements posted from /admin; no guest may use it. */
+export const COUPLE_TOKEN = "00000000-0000-4000-8000-000000000000";
+
+export function requireGuestToken(v: unknown): string {
+  const token = requireUuid(v, "guest_token");
+  if (token === COUPLE_TOKEN) throw new ValidationError("guest_token", "guest_token is reserved");
+  return token;
+}
+
+/** "Mathews & Sona", "sona and mathews", "Mathews-Sona"… are the couple's, not a guest's. */
+export function isReservedName(name: string): boolean {
+  const key = (s: string) => s.toLowerCase().replace(/\band\b/g, " ").replace(/[^\p{L}\p{N}]/gu, "");
+  const { bride, groom } = weddingConfig.couple;
+  return key(name) === key(groom + bride) || key(name) === key(bride + groom);
+}
+
 export function requireGuestName(v: unknown): string {
   const name = sanitizeGuestName(typeof v === "string" ? v : null);
   if (!name) throw new ValidationError("guest_name", "Please enter your name");
+  if (isReservedName(name)) throw new ValidationError("guest_name", "That name is reserved for the couple; please use your own");
   return name;
 }
 
 const charCount = (s: string) => [...s].length;
+/** Some visible character: a message of only spaces/zero-width characters counts as empty. */
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
 
 /**
  * Normalizes free text: drops control/bidi-override characters (keeps newlines),
@@ -54,7 +73,7 @@ export function cleanText(v: unknown): string {
 
 export function requireMessageContent(v: unknown): string {
   const text = cleanText(v);
-  if (!text) throw new ValidationError("content", "Message is empty");
+  if (!VISIBLE.test(text)) throw new ValidationError("content", "Message is empty");
   if (charCount(text) > MESSAGE_MAX_CHARS) {
     throw new ValidationError("content", `Message is longer than ${MESSAGE_MAX_CHARS} characters`);
   }
@@ -67,7 +86,7 @@ export function optionalCaption(v: unknown): string | null {
   if (charCount(text) > CAPTION_MAX_CHARS) {
     throw new ValidationError("caption", `Caption is longer than ${CAPTION_MAX_CHARS} characters`);
   }
-  return text || null;
+  return VISIBLE.test(text) ? text : null;
 }
 
 export function optionalEventId(v: unknown): EventId | null {
@@ -104,7 +123,10 @@ export function decodeCursor(v: string | null): Cursor | null {
   } catch {
     throw new ValidationError("cursor", "Invalid cursor");
   }
-  const [createdAt, id] = raw.split("|");
-  if (!createdAt || !id || !TS_RE.test(createdAt) || !isUuid(id)) throw new ValidationError("cursor", "Invalid cursor");
-  return { createdAt, id };
+  const [createdAt, id, extra] = raw.split("|");
+  if (!createdAt || !id || extra !== undefined || !TS_RE.test(createdAt) || !isUuid(id)) throw new ValidationError("cursor", "Invalid cursor");
+  // The regex admits "2026-02-30"; JS would roll it to March but Postgres rejects it (a 500).
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 19) !== createdAt.slice(0, 19)) throw new ValidationError("cursor", "Invalid cursor");
+  return { createdAt, id: id.toLowerCase() };
 }

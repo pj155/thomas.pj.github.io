@@ -25,9 +25,10 @@ Set `ADMIN_PIN` in `.env.local` to use `/admin`.
 | `GET /api/messages?limit&cursor` | Feed + pinned (first page). Edge-cached 10 s, SWR 30 s. |
 | `POST /api/messages` | `{client_id, guest_token, guest_name, content}`; idempotent on `client_id`. |
 | `GET /api/photos?limit&cursor&event&mine` | Gallery. `mine=<guest_token>` is `no-store`. |
-| `POST /api/photos` | Metadata after upload; URLs must be ones `/api/upload-url` issued for this guest. |
-| `POST /api/upload-url` | Presigned PUTs for `original` (+`thumb`); MIME and exact size are signed. |
-| `/api/admin/*` | `session` (login/logout), `messages`, `photos`, `export?format=json|csv|urls`. |
+| `POST /api/photos` | Metadata after upload; URLs must be ones `/api/upload-url` issued for this guest, and the files must exist in storage (else 409). |
+| `POST /api/upload-url` | Presigned PUTs for `original` (+`thumb`); MIME and exact size are signed. R2 keys are verified first (cached), so a bad key is named, not "no connection". |
+| `GET /api/health` | For uptime monitors: 200 when the database answers and storage is configured, else 503. |
+| `/api/admin/*` | `session` (login/logout), `messages`, `photos`, `export?format=json|csv|urls`, `storage-check` (Setup tab). |
 
 ## How it copes with weak signal
 
@@ -41,7 +42,8 @@ Set `ADMIN_PIN` in `.env.local` to use `/admin`.
 
 ## Production setup
 
-1. **Postgres:** create a database (Supabase or Neon), run `db/schema.sql`, and set `DATABASE_URL` to the pooled URL.
+1. **Postgres:** create a database (Supabase or Neon) and set `DATABASE_URL` to the pooled URL.
+   `db/schema.sql` is applied automatically on first use and again whenever it changes (idempotent, under a lock).
 2. **R2:** create a bucket, bind a custom domain (enables CDN caching), set `NEXT_PUBLIC_MEDIA_ORIGIN`
    to it, create an API token with Object Read & Write, and set the `R2_*` variables.
    Add this CORS policy to the bucket (replace the origin):
@@ -49,9 +51,27 @@ Set `ADMIN_PIN` in `.env.local` to use `/admin`.
    [{ "AllowedOrigins": ["https://your-wedding-site.example"], "AllowedMethods": ["PUT"],
       "AllowedHeaders": ["content-type", "cache-control"], "MaxAgeSeconds": 86400 }]
    ```
-3. **Admin:** set `ADMIN_PIN`. Changing it logs out every admin session.
+3. **Admin:** set `ADMIN_PIN` (8+ characters, letters and digits). Changing it logs out every admin session.
+   Then open `/admin` → **Setup** → **Check photo storage**: it does a real test upload and names any wrong setting.
 4. Fill in every `PLACEHOLDER` in `config/wedding.config.ts` (names, dates, venues, coordinates).
 
 Notes: files in `public/media` are cached for a year, so give them versioned names (`couple.v2.webp`).
-Rate limits are per server instance and keyed on guest token (Indian carriers share one IP across many phones).
 Admin changes reach guests within ~40 s (edge cache).
+
+## Hardening notes
+
+- **Rate limits:** guest writes are limited per guest token and per server instance (Indian carriers and venue
+  Wi-Fi put hundreds of phones behind one IP, so per-IP limits would block real guests). Admin login is limited
+  in the database, shared by every instance: 8 tries per IP and 50 wrong PINs overall per 15 minutes.
+- **Admin sessions** are HMAC-signed with a key derived from the PIN and a server secret (`ADMIN_SESSION_SECRET`,
+  or the database URL if unset), so a copied cookie can't be used to guess the PIN. Admin changes also need a
+  same-origin request.
+- **The couple's identity** is reserved: guests can't post with the announcement token or as "Mathews & Sona"
+  (any spelling); real announcements carry `is_official` and a "Couple" badge.
+- **Failures:** queries time out after 8 s (`DB_QUERY_TIMEOUT_MS`); connection trouble, overload, timeouts and
+  storage outages return 503 with `Retry-After`, which the phone queues retry. Unexpected errors are a generic
+  500 (details only in the server log). Every API route has a 15 s `maxDuration`.
+- **Tests:** `npm test` runs the edge-case suite (`tests/hardening.test.ts`) against a real Postgres engine:
+  XSS/SQL payloads, NUL and bidi characters, Malayalam joiners, length limits in characters, malformed and
+  oversized JSON, concurrent retries, 1,500-row pagination under inserts, upload tampering, forged sessions,
+  cross-site admin requests, shared login limits, outages and cache headers.

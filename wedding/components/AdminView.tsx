@@ -270,6 +270,10 @@ function Setup({ onError }: { onError(e: unknown): string }) {
   const [steps, setSteps] = useState<StorageStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [weakPin, setWeakPin] = useState(false);
+  useEffect(() => {
+    api<{ weakPin?: boolean }>("/api/admin/session").then((s) => setWeakPin(!!s.weakPin), () => {});
+  }, []);
   const run = async () => {
     setBusy(true);
     setError(null);
@@ -284,6 +288,11 @@ function Setup({ onError }: { onError(e: unknown): string }) {
   };
   return (
     <section className="space-y-3 text-sm">
+      {weakPin && (
+        <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-800">
+          Your admin PIN is short. Before sharing the site, set <code>ADMIN_PIN</code> in Vercel to 8+ characters with letters and digits, then redeploy.
+        </p>
+      )}
       <p>Runs a real test upload from the server and says exactly which photo-storage setting is wrong, if any.</p>
       <button onClick={() => void run()} disabled={busy} className="rounded-full bg-gold-deep px-4 py-2 text-ivory disabled:opacity-40">{busy ? "Checking…" : "Check photo storage"}</button>
       {error && <p className="text-red-700">{error}</p>}

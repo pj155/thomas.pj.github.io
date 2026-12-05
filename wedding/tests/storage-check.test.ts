@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { checkStorage, cleanSetting, presignPut, setStorageProbe } from "@/lib/storage";
+import { checkStorage, cleanSetting, presignPut, setR2Fetch } from "@/lib/storage";
 import * as uploadUrl from "@/app/api/upload-url/route";
 import * as storageCheck from "@/app/api/admin/storage-check/route";
 
@@ -10,7 +10,7 @@ const ACCT = "0123456789abcdef0123456789abcdef";
 const SECRET = "s".repeat(64);
 
 beforeEach(() => {
-  setStorageProbe(null);
+  setR2Fetch(null);
   Object.assign(process.env, {
     VERCEL: "1",
     R2_ACCOUNT_ID: ACCT,
@@ -20,7 +20,7 @@ beforeEach(() => {
     NEXT_PUBLIC_MEDIA_ORIGIN: "https://pub-123.r2.dev",
   });
 });
-afterAll(() => setStorageProbe(null));
+afterAll(() => setR2Fetch(null));
 afterEach(() => {
   for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
   Object.assign(process.env, saved);
@@ -137,7 +137,7 @@ describe("admin photo-storage check", () => {
         {} as never,
       );
     const rejecting = vi.fn(async () => r2Error("Unauthorized", 401));
-    setStorageProbe(rejecting as unknown as typeof fetch);
+    setR2Fetch(rejecting as unknown as typeof fetch);
     const res = await call(1);
     expect(res.status).toBe(503);
     expect((await res.json()).message).toContain("R2_ACCESS_KEY_ID");
@@ -145,14 +145,14 @@ describe("admin photo-storage check", () => {
     expect(rejecting).toHaveBeenCalledTimes(1); // the verdict is cached, not re-probed per upload
 
     const accepting = vi.fn(async () => new Response(null, { status: 200 }));
-    setStorageProbe(accepting as unknown as typeof fetch);
+    setR2Fetch(accepting as unknown as typeof fetch);
     expect((await call(3)).status).toBe(200);
     expect((await call(4)).status).toBe(200);
     expect(accepting).toHaveBeenCalledTimes(1);
 
-    setStorageProbe((async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
+    setR2Fetch((async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
     expect((await call(5)).status).toBe(200); // an R2 blip never blocks uploads
-    setStorageProbe(async () => new Response("", { status: 503 }));
+    setR2Fetch(async () => new Response("", { status: 503 }));
     expect((await call(6)).status).toBe(200);
   });
 

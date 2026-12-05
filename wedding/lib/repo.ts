@@ -2,10 +2,11 @@
 import type { EventId } from "@/config/wedding.config";
 import type { Db } from "./db";
 import type { AdminMessage, AdminPhoto, Message, MessagePage, Page, Photo } from "./types";
-import { encodeCursor, type Cursor } from "./validation";
+import { COUPLE_TOKEN, encodeCursor, type Cursor } from "./validation";
 
 const TS = `to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at`;
-const MSG_COLS = `id, client_id, guest_name, content, is_pinned, ${TS}`;
+/** is_official: posted by the couple from /admin (guests can't use that token or name). */
+const MSG_COLS = `id, client_id, guest_name, content, is_pinned, (guest_token = '${COUPLE_TOKEN}') as is_official, ${TS}`;
 const PHOTO_COLS = `id, client_id, guest_name, event_id, thumb_url, original_url, caption, ${TS}`;
 const MAX_PINNED = 10;
 

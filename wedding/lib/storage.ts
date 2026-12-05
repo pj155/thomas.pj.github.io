@@ -5,6 +5,7 @@
  *  - "local": dev-only; files go to .data/uploads via /api/upload and are served by /api/media.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
 import { CACHE_IMMUTABLE } from "./cache-headers";
@@ -34,6 +35,11 @@ export type StorageDriver = "r2" | "local";
 /** A deployment setting is missing or wrong: reported to the uploader by name (no secrets). */
 export class StorageConfigError extends Error {
   readonly name = "StorageConfigError";
+}
+
+/** Storage is temporarily unreachable: the request may be retried. */
+export class StorageUnavailableError extends Error {
+  readonly name = "StorageUnavailableError";
 }
 
 /**
@@ -82,13 +88,54 @@ export function publicUrlFor(key: string): string {
   return mediaBase() + key;
 }
 
-/** True only for URLs this server issued for exactly this guest + upload. */
-export function isIssuedPhotoUrl(url: unknown, guestToken: string, clientId: string): boolean {
-  if (typeof url !== "string") return false;
+/** The object key, only for URLs this server issued for exactly this guest + upload. */
+export function issuedKey(url: unknown, guestToken: string, clientId: string): string | null {
+  if (typeof url !== "string") return null;
   const base = mediaBase();
-  if (!url.startsWith(base)) return false;
+  if (!url.startsWith(base)) return null;
   const key = url.slice(base.length);
-  return KEY_RE.test(key) && key.startsWith(`photos/${photoFolder(guestToken, clientId)}/`);
+  return KEY_RE.test(key) && key.startsWith(`photos/${photoFolder(guestToken, clientId)}/`) ? key : null;
+}
+
+export function isIssuedPhotoUrl(url: unknown, guestToken: string, clientId: string): boolean {
+  return issuedKey(url, guestToken, clientId) !== null;
+}
+
+/** Null when photo storage is fully configured; otherwise what's wrong (no network calls). */
+export function storageProblem(): string | null {
+  try {
+    if (storageDriver() === "r2") r2Config();
+    mediaBase();
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+/**
+ * Whether an upload actually landed (so a photo row never points at nothing).
+ * Throws StorageUnavailableError when storage can't be asked right now.
+ */
+export async function uploadExists(key: string): Promise<boolean> {
+  if (!KEY_RE.test(key)) return false;
+  if (storageDriver() === "local") {
+    return stat(path.join(LOCAL_UPLOAD_DIR, key)).then((s) => s.isFile() && s.size > 0, () => false);
+  }
+  const fetchImpl = r2Fetch;
+  if (!fetchImpl) return true; // tests without a fake R2
+  const cfg = r2Config();
+  const client = new AwsClient({ accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, service: "s3", region: "auto" });
+  const signed = await client.sign(r2ObjectUrl(cfg, key), { method: "HEAD" });
+  let res: Response;
+  try {
+    res = await fetchImpl(signed.url, { method: "HEAD", headers: signed.headers, signal: AbortSignal.timeout(5_000) });
+  } catch {
+    throw new StorageUnavailableError("Couldn't reach photo storage");
+  }
+  if (res.ok) return true;
+  if (res.status === 404) return false;
+  if (res.status === 401 || res.status === 403) throw new StorageConfigError(`Photo storage rejected the server's keys (${res.status})`);
+  throw new StorageUnavailableError(`Photo storage answered ${res.status}`);
 }
 
 export async function presignPut(key: string, contentType: AcceptedImageType, size: number): Promise<UploadTarget> {
@@ -134,13 +181,13 @@ function r2Config(): R2Config {
 
 const KEYS_OK_MS = 10 * 60_000;
 const KEYS_BAD_MS = 60_000;
-let probeFetch: typeof fetch | null = (input, init) => fetch(input, init);
+let r2Fetch: typeof fetch | null = (input, init) => fetch(input, init);
 let probeState: { until: number; error?: StorageConfigError } = { until: 0 };
 let probeInflight: Promise<void> | null = null;
 
-/** Test hook: a fake R2, or null to skip verification. */
-export function setStorageProbe(impl: typeof fetch | null): void {
-  probeFetch = impl;
+/** Test hook: the fetch used for the server's own R2 calls; null skips them. */
+export function setR2Fetch(impl: typeof fetch | null): void {
+  r2Fetch = impl;
   probeState = { until: 0 };
   probeInflight = null;
 }
@@ -152,7 +199,7 @@ export function setStorageProbe(impl: typeof fetch | null): void {
  * R2 outages and network blips don't block uploads: only a definite 4xx does.
  */
 async function ensureR2AcceptsKeys(cfg: R2Config): Promise<void> {
-  const fetchImpl = probeFetch;
+  const fetchImpl = r2Fetch;
   if (!fetchImpl) return;
   if (Date.now() < probeState.until) {
     if (probeState.error) throw probeState.error;

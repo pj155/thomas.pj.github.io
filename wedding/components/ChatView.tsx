@@ -106,7 +106,10 @@ export function ChatView() {
         {messages.map((m) => (
           <li key={m.id} className="rounded-xl bg-white/80 p-3 shadow-sm">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-semibold">{m.guest_name}</span>
+              <span className="truncate text-sm font-semibold">
+                {m.guest_name}
+                {m.is_official && <span className="ml-1.5 rounded-full bg-gold-deep px-1.5 py-0.5 align-middle text-[10px] font-medium text-ivory">Couple</span>}
+              </span>
               <time className="shrink-0 text-[11px] text-muted" dateTime={m.created_at}>{formatStamp(m.created_at)}</time>
             </div>
             <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{m.content}</p>

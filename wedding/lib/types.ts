@@ -7,6 +7,8 @@ export interface Message {
   guest_name: string;
   content: string;
   is_pinned: boolean;
+  /** Posted by the couple from /admin. */
+  is_official: boolean;
   /** UTC ISO with microseconds (kept exact for cursors). */
   created_at: string;
 }

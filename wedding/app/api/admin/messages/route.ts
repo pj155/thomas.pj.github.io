@@ -3,10 +3,10 @@ import { coupleTitle } from "@/config/wedding.config";
 import { getDb } from "@/lib/db";
 import { HttpProblem, json, readJson, requireAdmin, route } from "@/lib/http";
 import { adminListMessages, createMessage, setMessageFlags } from "@/lib/repo";
-import { decodeCursor, parseLimit, requireMessageContent, requireUuid } from "@/lib/validation";
+import { COUPLE_TOKEN, decodeCursor, parseLimit, requireMessageContent, requireUuid } from "@/lib/validation";
 
-/** Fixed identity for announcements posted from /admin. */
-const COUPLE_TOKEN = "00000000-0000-4000-8000-000000000000";
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
 
 export const GET = route(async (req: NextRequest) => {
   requireAdmin(req);

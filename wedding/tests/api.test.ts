@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { openPglite, setDb } from "@/lib/db";
-import { setStorageProbe } from "@/lib/storage";
+import { setR2Fetch } from "@/lib/storage";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { CACHE_FEED, CACHE_NONE } from "@/lib/cache-headers";
 import * as messages from "@/app/api/messages/route";
@@ -16,7 +16,7 @@ const ctx = {} as never;
 
 beforeAll(async () => {
   setDb(await openPglite("memory"));
-  setStorageProbe(null); // no real R2 calls from tests
+  setR2Fetch(null); // no real R2 calls from tests
 });
 afterAll(() => setDb(undefined));
 beforeEach(() => resetRateLimits());

@@ -4,7 +4,10 @@ import { getDb } from "@/lib/db";
 import { json, readJson, route, tooMany } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { createMessage, listMessages } from "@/lib/repo";
-import { decodeCursor, parseLimit, requireGuestName, requireMessageContent, requireUuid } from "@/lib/validation";
+import { decodeCursor, parseLimit, requireGuestName, requireGuestToken, requireMessageContent, requireUuid } from "@/lib/validation";
+
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
 
 /** Same URL for every guest, so the CDN absorbs polling: keep it free of per-user params. */
 export const GET = route(async (req: NextRequest) => {
@@ -15,7 +18,7 @@ export const GET = route(async (req: NextRequest) => {
 
 export const POST = route(async (req: NextRequest) => {
   const body = await readJson(req);
-  const guestToken = requireUuid(body.guest_token, "guest_token");
+  const guestToken = requireGuestToken(body.guest_token);
   const clientId = requireUuid(body.client_id, "client_id");
   const guestName = requireGuestName(body.guest_name);
   const content = requireMessageContent(body.content);

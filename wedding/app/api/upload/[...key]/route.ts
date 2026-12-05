@@ -5,6 +5,9 @@ import type { NextRequest } from "next/server";
 import { HttpProblem, json, route } from "@/lib/http";
 import { LOCAL_UPLOAD_DIR, storageDriver, verifyLocalUpload } from "@/lib/storage";
 
+/** A stuck call should fail fast, not hold a function (and a DB connection) for minutes. */
+export const maxDuration = 15;
+
 type Ctx = { params: Promise<{ key: string[] }> };
 
 export const PUT = route<Ctx>(async (req, { params }) => {

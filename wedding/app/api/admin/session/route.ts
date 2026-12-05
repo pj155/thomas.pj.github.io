@@ -1,17 +1,34 @@
 import type { NextRequest } from "next/server";
-import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, adminConfigured, checkPin, createSession } from "@/lib/admin-auth";
-import { HttpProblem, clientIp, isAdmin, json, readJson, route, tooMany } from "@/lib/http";
-import { rateLimit } from "@/lib/rate-limit";
+import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, adminConfigured, adminPinIsWeak, checkPin, createSession } from "@/lib/admin-auth";
+import { getDb } from "@/lib/db";
+import { HttpProblem, clientIp, isAdmin, json, readJson, requireSameOrigin, route, tooMany } from "@/lib/http";
+import { dbCount, dbHit, windowRetryAfterMs } from "@/lib/rate-limit";
 
-export const GET = route(async (req: NextRequest) => json({ admin: isAdmin(req), configured: adminConfigured() }));
+export const maxDuration = 15;
 
-/** Login: { pin }. 8 tries per 15 min per IP (admins are few; guessers are slowed). */
+const WINDOW_MS = 15 * 60_000;
+/** Per IP: an admin fumbling the PIN is fine; a guesser is slowed. */
+const PER_IP = 8;
+/** All IPs together: wrong PINs before login pauses for everyone (stops guessing from many IPs). */
+const GLOBAL_FAILURES = 50;
+
+export const GET = route(async (req: NextRequest) => {
+  const admin = isAdmin(req);
+  return json({ admin, configured: adminConfigured(), ...(admin ? { weakPin: adminPinIsWeak() } : {}) });
+});
+
+/** Login: { pin }. Limits are kept in the database, so they hold across every server instance. */
 export const POST = route(async (req: NextRequest) => {
   if (!adminConfigured()) throw new HttpProblem(503, "admin_disabled", "ADMIN_PIN is not configured");
-  const rl = rateLimit(`admin-login:${clientIp(req)}`, 8, 15 * 60_000);
-  if (!rl.ok) throw tooMany(rl.retryAfterMs);
+  requireSameOrigin(req);
+  const db = await getDb();
+  if ((await dbCount(db, "admin-login-failures", WINDOW_MS)) >= GLOBAL_FAILURES) throw tooMany(windowRetryAfterMs(WINDOW_MS));
+  if ((await dbHit(db, `admin-login:${clientIp(req)}`, WINDOW_MS)) > PER_IP) throw tooMany(windowRetryAfterMs(WINDOW_MS));
   const body = await readJson(req, 512);
-  if (!checkPin(body.pin)) throw new HttpProblem(401, "wrong_pin", "Wrong PIN");
+  if (!checkPin(body.pin)) {
+    await dbHit(db, "admin-login-failures", WINDOW_MS);
+    throw new HttpProblem(401, "wrong_pin", "Wrong PIN");
+  }
   const res = json({ admin: true });
   res.cookies.set(ADMIN_COOKIE, createSession(), {
     httpOnly: true,
