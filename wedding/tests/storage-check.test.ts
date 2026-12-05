@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
-import { checkStorage } from "@/lib/storage";
+import { checkStorage, cleanSetting, presignPut } from "@/lib/storage";
 import * as storageCheck from "@/app/api/admin/storage-check/route";
 
 const saved = { ...process.env };
@@ -94,6 +94,29 @@ describe("admin photo-storage check", () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]).toMatchObject({ ok: false });
     expect(steps[0]!.detail).toContain("R2_SECRET_ACCESS_KEY");
+  });
+
+  it("strips invisible copy-paste characters from settings", async () => {
+    expect(cleanSetting(" \u200Bab\u00A0cd\uFEFF\n")).toBe("abcd");
+    expect(cleanSetting('"wedding-photos"')).toBe("wedding-photos");
+    expect(cleanSetting(" \u200B ")).toBeUndefined();
+    Object.assign(process.env, {
+      R2_ACCOUNT_ID: "acct\u200B",
+      R2_BUCKET: "\u00A0wedding-photos\r\n",
+      NEXT_PUBLIC_MEDIA_ORIGIN: "\uFEFFhttps://pub-123.r2.dev/ ",
+    });
+    const t = await presignPut("photos/0123456789abcdef0123456789abcdef/original.jpg", "image/jpeg", 1000);
+    expect(t.uploadUrl).toMatch(/^https:\/\/acct\.r2\.cloudflarestorage\.com\/wedding-photos\/photos\//);
+    expect(t.publicUrl).toMatch(/^https:\/\/pub-123\.r2\.dev\/photos\//);
+  });
+
+  it("adds shape hints (lengths, never values) when R2 rejects the keys", async () => {
+    Object.assign(process.env, { R2_ACCOUNT_ID: "a".repeat(32), R2_ACCESS_KEY_ID: "b".repeat(32), R2_SECRET_ACCESS_KEY: "cfTokenValue_0123456789abcdefghijklmnop" });
+    const steps = await checkStorage(null, fakeR2(() => r2Error("SignatureDoesNotMatch")));
+    const detail = steps.find((s) => s.name === "R2 keys & permission")!.detail;
+    expect(detail).toContain("R2_SECRET_ACCESS_KEY doesn't look right: it has 39 characters, but should be 64");
+    expect(detail).not.toContain("R2_ACCESS_KEY_ID doesn't look right");
+    expect(detail).not.toContain("cfTokenValue");
   });
 
   it("is admin-only", async () => {

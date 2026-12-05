@@ -36,8 +36,15 @@ export class StorageConfigError extends Error {
   readonly name = "StorageConfigError";
 }
 
-/** Env value with stray whitespace/newlines from copy-paste removed. */
-const env = (name: string): string | undefined => process.env[name]?.trim() || undefined;
+/**
+ * Removes what copy-paste can add to a setting: spaces and line breaks anywhere (incl.
+ * non-breaking), zero-width characters, and wrapping quotes. None of these values
+ * (hex IDs/keys, bucket names, URLs) can legitimately contain any of them.
+ */
+export function cleanSetting(value: string | undefined): string | undefined {
+  return value?.replace(/[\s\u00AD\u180E\u200B-\u200F\u2060\uFEFF]/g, "").replace(/^["'`]+|["'`]+$/g, "") || undefined;
+}
+const env = (name: string): string | undefined => cleanSetting(process.env[name]);
 
 export function storageDriver(): StorageDriver {
   const d = env("STORAGE_DRIVER") ?? (env("R2_ACCOUNT_ID") ? "r2" : "local");
@@ -63,7 +70,7 @@ export function objectKey(guestToken: string, clientId: string, kind: UploadKind
 function mediaBase(): string {
   if (storageDriver() === "local") return "/api/media/";
   // Literal process.env.NEXT_PUBLIC_* so Next.js can inline it at build time.
-  const origin = process.env.NEXT_PUBLIC_MEDIA_ORIGIN?.trim();
+  const origin = cleanSetting(process.env.NEXT_PUBLIC_MEDIA_ORIGIN);
   if (!origin) throw new StorageConfigError("Photo storage isn't set up: NEXT_PUBLIC_MEDIA_ORIGIN is missing");
   if (!/^https:\/\/[^/\s]+(\/[^\s]*)?$/.test(origin)) {
     throw new StorageConfigError("Photo storage isn't set up: NEXT_PUBLIC_MEDIA_ORIGIN must look like https://pub-….r2.dev");
@@ -157,7 +164,7 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
   try {
     // 1) Host-only signature: isolates the keys, token permission and bucket.
     const base = await put(null);
-    steps.push({ name: "R2 keys & permission", ok: base.ok, detail: base.ok ? "R2 accepted the keys and a test upload to the bucket." : explainR2Error(base.status, await base.text().catch(() => ""), cfg) });
+    steps.push({ name: "R2 keys & permission", ok: base.ok, detail: base.ok ? "R2 accepted the keys and a test upload to the bucket." : [explainR2Error(base.status, await base.text().catch(() => ""), cfg), ...formatHints(cfg)].join(" ") });
     if (base.ok) {
       // 2) Signed exactly as guests' uploads are (type, cache and size locked).
       const full = await put(headers);
@@ -217,6 +224,20 @@ export async function checkStorage(siteOrigin: string | null, fetchImpl: typeof 
     }
   }
   return steps;
+}
+
+/** Shape checks shown only after R2 rejects the keys (lengths only, never the values). */
+function formatHints(cfg: R2Config): string[] {
+  const hex = (name: string, value: string, len: number, extra = "") =>
+    new RegExp(`^[0-9a-f]{${len}}$`, "i").test(value)
+      ? []
+      : [`Also, ${name} doesn't look right: it has ${value.length} characters, but should be ${len} letters a–f and digits.${extra}`];
+  return [
+    ...hex("R2_ACCOUNT_ID", cfg.accountId, 32),
+    ...hex("R2_ACCESS_KEY_ID", cfg.accessKeyId, 32),
+    ...hex("R2_SECRET_ACCESS_KEY", cfg.secretAccessKey, 64, ' (The "Token value" goes nowhere; use the "Secret Access Key".)'),
+    ...(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(cfg.bucket) ? [] : [`Also, R2_BUCKET "${cfg.bucket}" isn't a valid bucket name (lowercase letters, digits and hyphens only).`]),
+  ];
 }
 
 async function r2Reason(res: Response): Promise<string> {
