@@ -1,0 +1,79 @@
+/** Small helpers shared by route handlers. */
+import { NextResponse, type NextRequest } from "next/server";
+import { ADMIN_COOKIE, verifySession } from "./admin-auth";
+import { CACHE_NONE } from "./cache-headers";
+import { ConflictError } from "./repo";
+import { MAX_JSON_BYTES, ValidationError } from "./validation";
+
+export class HttpProblem extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly headers: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+export function json(data: unknown, { status = 200, cache = CACHE_NONE }: { status?: number; cache?: string } = {}) {
+  return NextResponse.json(data, { status, headers: { "Cache-Control": cache } });
+}
+
+export function problem(status: number, code: string, message: string, headers: Record<string, string> = {}) {
+  return NextResponse.json({ error: code, message }, { status, headers: { "Cache-Control": CACHE_NONE, ...headers } });
+}
+
+export function tooMany(retryAfterMs: number): HttpProblem {
+  return new HttpProblem(429, "rate_limited", "Too many requests; please wait a moment", {
+    "Retry-After": String(Math.ceil(retryAfterMs / 1000)),
+  });
+}
+
+/** Reads a JSON object body with a hard size cap (before parsing). */
+export async function readJson(req: NextRequest, maxBytes = MAX_JSON_BYTES): Promise<Record<string, unknown>> {
+  if (!(req.headers.get("content-type") ?? "").includes("application/json")) {
+    throw new HttpProblem(415, "unsupported_media_type", "Expected application/json");
+  }
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (declared > maxBytes) throw new HttpProblem(413, "too_large", "Request body too large");
+  const text = await req.text();
+  if (Buffer.byteLength(text) > maxBytes) throw new HttpProblem(413, "too_large", "Request body too large");
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new HttpProblem(400, "bad_json", "Malformed JSON");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpProblem(400, "bad_json", "Expected a JSON object");
+  return body as Record<string, unknown>;
+}
+
+export function clientIp(req: NextRequest): string {
+  return req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+}
+
+export function isAdmin(req: NextRequest): boolean {
+  return verifySession(req.cookies.get(ADMIN_COOKIE)?.value);
+}
+
+export function requireAdmin(req: NextRequest): void {
+  if (!isAdmin(req)) throw new HttpProblem(401, "unauthorized", "Admin login required");
+}
+
+type Handler<C> = (req: NextRequest, ctx: C) => Promise<Response>;
+
+/** Maps known errors to JSON problems; never leaks stack traces. */
+export function route<C = unknown>(fn: Handler<C>): Handler<C> {
+  return async (req, ctx) => {
+    try {
+      return await fn(req, ctx);
+    } catch (err) {
+      if (err instanceof HttpProblem) return problem(err.status, err.code, err.message, err.headers);
+      if (err instanceof ValidationError) return problem(400, `invalid_${err.field}`, err.message);
+      if (err instanceof ConflictError) return problem(409, "conflict", err.message);
+      console.error("[api]", req.method, req.nextUrl.pathname, err);
+      return problem(500, "server_error", "Something went wrong; please try again");
+    }
+  };
+}

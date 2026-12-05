@@ -5,7 +5,7 @@ import "./globals.css";
 const { bride, groom } = weddingConfig.couple;
 
 export const metadata: Metadata = {
-  title: `${bride} & ${groom}`,
+  title: { default: `${bride} & ${groom}`, template: `%s · ${bride} & ${groom}` },
   description: `Wedding of ${bride} & ${groom}: schedule, maps, chat and photos.`,
 };
 

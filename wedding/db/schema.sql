@@ -11,13 +11,16 @@ CREATE TABLE IF NOT EXISTS messages (
   guest_token uuid        NOT NULL,
   content     text        NOT NULL CHECK (char_length(btrim(content)) BETWEEN 1 AND 1000),
   is_pinned   boolean     NOT NULL DEFAULT false,
+  -- Admin moderation: hidden messages drop out of the public feed.
+  is_hidden   boolean     NOT NULL DEFAULT false,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_hidden boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS messages_created_at_idx
-  ON messages (created_at DESC, id DESC);
+  ON messages (created_at DESC, id DESC) WHERE NOT is_hidden;
 CREATE INDEX IF NOT EXISTS messages_pinned_idx
-  ON messages (created_at DESC, id DESC) WHERE is_pinned;
+  ON messages (created_at DESC, id DESC) WHERE is_pinned AND NOT is_hidden;
 
 CREATE TABLE IF NOT EXISTS photos (
   id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -26,8 +29,9 @@ CREATE TABLE IF NOT EXISTS photos (
   guest_token  uuid        NOT NULL,
   -- Matches config/wedding.config.ts event ids; NULL = not tied to an event.
   event_id     text        CHECK (event_id IN ('madhuram-veppu', 'mothiram-maattal', 'holy-matrimony', 'reception-feast')),
-  thumb_url    text        NOT NULL CHECK (thumb_url ~ '^https://'),
-  original_url text        NOT NULL CHECK (original_url ~ '^https://'),
+  -- https CDN URLs in production; /api/media/ paths for the local dev storage driver.
+  thumb_url    text        NOT NULL CHECK (thumb_url ~ '^(https://|/api/media/)'),
+  original_url text        NOT NULL CHECK (original_url ~ '^(https://|/api/media/)'),
   caption      text        CHECK (char_length(caption) <= 280),
   is_hidden    boolean     NOT NULL DEFAULT false,
   created_at   timestamptz NOT NULL DEFAULT now()

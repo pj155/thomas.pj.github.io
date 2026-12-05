@@ -13,6 +13,8 @@ export type AcceptedImageType = (typeof ACCEPTED_IMAGE_TYPES)[number];
 /** Hard ceiling for any single object we accept (raw fallback included). */
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export const THUMB_TARGET_BYTES = 400 * 1024;
+/** Server-side cap for a thumbnail upload (compressed thumbs target ~400 KB). */
+export const THUMB_MAX_BYTES = 2 * 1024 * 1024;
 export const ORIGINAL_TARGET_BYTES = 3 * 1024 * 1024;
 
 export function isAcceptedImageType(mime: string | null | undefined): mime is AcceptedImageType {

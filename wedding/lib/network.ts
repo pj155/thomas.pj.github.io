@@ -29,6 +29,10 @@ export class NetworkError extends Error {
     super("Network request failed");
   }
 }
+/** Retrying can never succeed (e.g. the queued file's bytes are gone). */
+export class PermanentError extends Error {
+  readonly name = "PermanentError";
+}
 export class AbortedError extends Error {
   readonly name = "AbortedError";
   constructor() {
@@ -47,7 +51,24 @@ export function isRetryable(err: unknown): boolean {
 
 /** 4xx other than 408/429: retrying will never help (bad MIME, too large, invalid). */
 export function isPermanent(err: unknown): boolean {
+  if (err instanceof PermanentError) return true;
   return err instanceof HttpError && !isRetryableStatus(err.status);
+}
+
+/** Human-readable reason, preferring the API's JSON { message }. */
+export function describeError(err: unknown): string {
+  if (err instanceof HttpError) {
+    try {
+      const msg = (JSON.parse(err.body) as { message?: unknown }).message;
+      if (typeof msg === "string" && msg) return msg;
+    } catch {
+      /* not JSON */
+    }
+    return err.message;
+  }
+  if (err instanceof NetworkError) return "No connection";
+  if (err instanceof TimeoutError) return "Connection timed out";
+  return err instanceof Error ? err.message : String(err);
 }
 
 // ---------------------------------------------------------------- backoff
@@ -220,6 +241,7 @@ class ConnectionStore {
   private browserOnline = true;
   private failedSinceSuccess = 0;
   private retrying = 0;
+  private queuedBySource = new Map<string, number>();
   private queued = 0;
   private snapshot: ConnectionSnapshot = { status: "online", queued: 0 };
   private attached = false;
@@ -253,14 +275,17 @@ class ConnectionStore {
     this.retrying = Math.max(0, this.retrying - 1);
     this.update();
   }
-  setQueued(n: number): void {
-    this.queued = n;
+  /** Each RetryQueue reports under its own storage key; the pill shows the sum. */
+  setQueued(n: number, source = "default"): void {
+    this.queuedBySource.set(source, n);
+    this.queued = [...this.queuedBySource.values()].reduce((a, b) => a + b, 0);
     this.update();
   }
   /** Test hook. */
   reset(): void {
     this.browserOnline = true;
     this.failedSinceSuccess = this.retrying = this.queued = 0;
+    this.queuedBySource.clear();
     this.update();
   }
   setBrowserOnline(online: boolean): void {
@@ -368,6 +393,8 @@ export class RetryQueue {
   private listeners = new Set<Listener>();
   private items: QueueItem[] = [];
   private flushing: Promise<FlushResult> | null = null;
+  private flushAgain = false;
+  private snap: readonly QueueItem[] | null = null;
   private readonly o: Required<Omit<RetryQueueOptions, "storage">> & { storage: KeyValueStorage };
 
   constructor(opts: RetryQueueOptions = {}) {
@@ -402,12 +429,19 @@ export class RetryQueue {
     const item: QueueItem<P> = { id, kind, payload, attempts: 0, nextAttemptAt: 0, createdAt: this.o.now() };
     this.items.push(item);
     this.save();
+    if (this.flushing) this.flushAgain = true; // runFlush iterates a snapshot
     return item;
   }
 
   list(): readonly QueueItem[] {
     return this.items;
   }
+
+  /** Immutable copy that only changes identity on change (for useSyncExternalStore). */
+  snapshot = (): readonly QueueItem[] => {
+    this.snap ??= this.items.map((i) => ({ ...i }));
+    return this.snap;
+  };
   get size(): number {
     return this.items.length;
   }
@@ -430,15 +464,19 @@ export class RetryQueue {
     this.save();
   }
 
-  subscribe(fn: Listener): () => void {
+  subscribe = (fn: Listener): (() => void) => {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
-  }
+  };
 
   /** Single-flight: concurrent calls share one pass. */
   flush(): Promise<FlushResult> {
     this.flushing ??= this.withCrossTabLock(() => this.runFlush()).finally(() => {
       this.flushing = null;
+      if (this.flushAgain) {
+        this.flushAgain = false;
+        void this.flush();
+      }
     });
     return this.flushing;
   }
@@ -491,7 +529,7 @@ export class RetryQueue {
         const live = this.items.find((i) => i.id === item.id);
         if (!live) continue;
         live.attempts++;
-        live.lastError = err instanceof Error ? err.message : String(err);
+        live.lastError = describeError(err);
         if (isPermanent(err) || live.attempts >= this.o.maxAttempts) {
           live.dead = true;
           result.dead++;
@@ -542,7 +580,8 @@ export class RetryQueue {
   }
 
   private emit(): void {
-    if (this.o.reportToConnection) connection.setQueued(this.pendingCount);
+    this.snap = null;
+    if (this.o.reportToConnection) connection.setQueued(this.pendingCount, this.o.storageKey);
     this.listeners.forEach((fn) => fn());
   }
 }

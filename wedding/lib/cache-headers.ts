@@ -9,14 +9,25 @@ type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 const cc = (value: string) => [{ key: "Cache-Control", value }];
 
 /**
- * Order matters: when several rules set the same header, the last match wins.
+ * next.config headers OVERRIDE headers set by route handlers, and can't vary by
+ * method or query. So /api/* Cache-Control is set in each handler instead:
+ *   GET /api/messages, GET /api/photos  -> CACHE_FEED
+ *   GET /api/photos?mine=…              -> CACHE_NONE (per-guest)
+ *   every POST/PATCH, admin, upload-url -> CACHE_NONE (lib/http.ts default)
+ *
  * /media and /fonts are immutable, so files there MUST be versioned
  * (e.g. couple.v2.webp); never overwrite a file in place.
  */
 export const headerRules: HeaderRule[] = [
+  {
+    source: "/:path*",
+    headers: [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Frame-Options", value: "DENY" },
+    ],
+  },
   { source: "/media/:path*", headers: cc(CACHE_IMMUTABLE) },
   { source: "/fonts/:path*", headers: cc(CACHE_IMMUTABLE) },
-  { source: "/api/:path*", headers: [...cc(CACHE_NONE), { key: "X-Content-Type-Options", value: "nosniff" }] },
-  { source: "/api/messages", headers: cc(CACHE_FEED) },
-  { source: "/api/photos", headers: cc(CACHE_FEED) },
+  { source: "/admin", headers: [...cc(CACHE_NONE), { key: "X-Robots-Tag", value: "noindex" }] },
 ];

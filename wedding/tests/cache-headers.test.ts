@@ -18,14 +18,16 @@ describe("next.config cache headers", () => {
     expect(CACHE_IMMUTABLE).toBe("public, max-age=31536000, immutable");
     expect(await cacheControlFor("/media/couple.v1.webp")).toBe(CACHE_IMMUTABLE);
   });
-  it("edge-caches feed reads briefly", async () => {
+  it("feed policy is a 10s edge cache with 30s stale-while-revalidate", () => {
     expect(CACHE_FEED).toContain("s-maxage=10");
     expect(CACHE_FEED).toContain("stale-while-revalidate=30");
-    expect(await cacheControlFor("/api/messages")).toBe(CACHE_FEED);
-    expect(await cacheControlFor("/api/photos")).toBe(CACHE_FEED);
   });
-  it("never caches admin or upload-url", async () => {
-    expect(await cacheControlFor("/api/admin/pin")).toBe("no-store");
-    expect(await cacheControlFor("/api/upload-url")).toBe("no-store");
+  it("leaves /api Cache-Control to route handlers (config would override them)", async () => {
+    for (const p of ["/api/messages", "/api/photos", "/api/media/photos/x/thumb.webp", "/api/admin/session"]) {
+      expect(await cacheControlFor(p)).toBeUndefined();
+    }
+  });
+  it("never caches the admin page", async () => {
+    expect(await cacheControlFor("/admin")).toBe("no-store");
   });
 });
