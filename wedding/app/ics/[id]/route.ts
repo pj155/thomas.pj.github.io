@@ -16,7 +16,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return new Response(buildIcs(event), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${event.id}.ics"`,
+      // inline: iOS Safari shows its "Add to Calendar" sheet rather than saving a download.
+      "Content-Disposition": `inline; filename="${event.id}.ics"`,
       "Cache-Control": "public, max-age=300, s-maxage=3600",
     },
   });

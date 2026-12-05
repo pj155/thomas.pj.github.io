@@ -21,7 +21,7 @@ Set `ADMIN_PIN` in `.env.local` to use `/admin`.
 | --- | --- |
 | `/`, `/chat`, `/photos` | Guest tabs (static HTML; data fetched client-side). `?to=Name` personalises. |
 | `/admin` | PIN gate: pin/hide messages, post announcements, hide/restore photos, share links (+WhatsApp), export manifest. |
-| `/ics/[event]` | Static calendar file per event. |
+| `/ics/[event]` | Static calendar file per event ("Add to calendar" on iPhone/iPad; elsewhere the button opens Google Calendar). |
 | `GET /api/messages?limit&cursor` | Feed + pinned (first page). Edge-cached 10 s, SWR 30 s. |
 | `POST /api/messages` | `{client_id, guest_token, guest_name, content}`; idempotent on `client_id`. |
 | `GET /api/photos?limit&cursor&event&mine` | Gallery. `mine=<guest_token>` is `no-store`. |

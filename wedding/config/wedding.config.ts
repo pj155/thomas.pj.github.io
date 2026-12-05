@@ -18,13 +18,12 @@ export interface WeddingEvent {
   date: string;
   /** Local start time in Asia/Kolkata, 24h `HH:mm`. */
   time: string;
-  /** Expected duration in minutes; used for the .ics end time. */
+  /** Expected duration in minutes; used for the calendar end time. */
   durationMinutes: number;
   venueName: string;
   address: string;
   lat: number;
   lng: number;
-  dressCode: string;
   notes: string;
 }
 
@@ -88,7 +87,6 @@ export const weddingConfig = {
       address: "Kottayam, Kerala", // PLACEHOLDER
       lat: 9.5916, // PLACEHOLDER
       lng: 76.5222,
-      dressCode: "Traditional: kasavu saree / mundu",
       notes: "Family sweet-sharing blessing evening.",
     },
     {
@@ -102,7 +100,6 @@ export const weddingConfig = {
       address: "Kottayam, Kerala", // PLACEHOLDER
       lat: 9.5916, // PLACEHOLDER
       lng: 76.5222,
-      dressCode: "Semi-formal / pastel",
       notes: "Ring exchange followed by lunch.",
     },
     {
@@ -116,7 +113,6 @@ export const weddingConfig = {
       address: "Kottayam, Kerala", // PLACEHOLDER
       lat: 9.5916, // PLACEHOLDER
       lng: 76.5222,
-      dressCode: "Formal; shoulders covered inside the church",
       notes: "Minnu and Manthrakodi. Please be seated 15 minutes early; no flash photography during the sacrament.",
     },
     {
@@ -130,7 +126,6 @@ export const weddingConfig = {
       address: "Kottayam, Kerala", // PLACEHOLDER
       lat: 9.5916, // PLACEHOLDER
       lng: 76.5222,
-      dressCode: "Festive formal",
       notes: "Lunch reception follows the church ceremony.",
     },
   ],

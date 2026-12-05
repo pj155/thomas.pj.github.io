@@ -2,8 +2,10 @@ import { coupleNames, eventStart, eventsChronological, mapsDirectionsUrl, weddin
 import { Countdown } from "@/components/Countdown";
 import { GuestGreeting } from "@/components/GuestGreeting";
 import { LatestPhotos } from "@/components/LatestPhotos";
-import { IconCalendar, IconMap, StThomasCross } from "@/components/icons";
+import { AddToCalendar } from "@/components/AddToCalendar";
+import { IconMap, StThomasCross } from "@/components/icons";
 import { formatTime, longDate } from "@/lib/format";
+import { googleCalendarUrl } from "@/lib/ics";
 
 /** Static: rendered once at build, served from the CDN. */
 export default function InvitePage() {
@@ -43,15 +45,12 @@ export default function InvitePage() {
               </p>
               <p className="text-sm font-medium">{e.venueName}</p>
               <p className="text-sm text-muted">{e.address}</p>
-              <p className="mt-2 text-xs text-muted"><span className="font-semibold text-ink">Dress code:</span> {e.dressCode}</p>
-              {e.notes && <p className="mt-1 text-xs text-muted">{e.notes}</p>}
+              {e.notes && <p className="mt-2 text-xs text-muted">{e.notes}</p>}
               <div className="mt-3 flex gap-2">
                 <a href={mapsDirectionsUrl(e)} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gold-deep px-3 py-2 text-sm font-medium text-ivory">
                   <IconMap /> Directions
                 </a>
-                <a href={`/ics/${e.id}`} download={`${e.id}.ics`} className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-gold-deep px-3 py-2 text-sm font-medium text-gold-deep">
-                  <IconCalendar /> Add to calendar
-                </a>
+                <AddToCalendar google={googleCalendarUrl(e)} ics={`/ics/${e.id}`} />
               </div>
             </li>
           ))}
