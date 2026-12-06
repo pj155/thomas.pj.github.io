@@ -22,9 +22,14 @@ const malayalam = localFont({
   declarations: [{ prop: "unicode-range", value: "U+0D00-0D7F, U+200C-200D, U+25CC" }],
 });
 
+const description = `Wedding of ${couple}: schedule, maps, chat and photos.`;
+
+// On Vercel, metadataBase (for absolute preview-image URLs) defaults to the production domain.
 export const metadata: Metadata = {
   title: { default: couple, template: `%s · ${couple}` },
-  description: `Wedding of ${couple}: schedule, maps, chat and photos.`,
+  description,
+  openGraph: { type: "website", siteName: couple, title: couple, description, locale: "en_IN" },
+  twitter: { card: "summary_large_image", title: couple, description },
 };
 
 export const viewport: Viewport = {

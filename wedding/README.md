@@ -81,3 +81,9 @@ Admin changes reach guests within ~40 s (edge cache).
 - Malayalam text uses **Rachana** (traditional orthography; Rachana Akshara Vedi / Swathanthra Malayalam Computing, SIL Open Font License 1.1, see `app/fonts/Rachana-LICENSE.txt`). It is self-hosted, applied only to Malayalam characters (`unicode-range`), and loads with `font-display: swap`, so text shows at once on a slow connection.
 - Malayalam event names live in `config/wedding.config.ts` (`malayalamSublabel`). Compound words are written as one word, as in print.
 - The invite's emblem is the Mar Thoma Sliva (St. Thomas Cross), drawn as an SVG in `components/icons.tsx` (`StThomasCross`).
+
+## Sharing
+
+- **Share invitation** on the invite opens a sheet: WhatsApp, Instagram, X (Twitter), Facebook, Messenger and Copy link (plus the phone's own share menu where available). It always shares the plain site link, never the guest's personal `?to=` link. Links are built in `lib/share.ts`.
+- Instagram has no web share link, so that button copies the link and opens the phone's share menu, where Instagram is listed. Messenger opens its app's "send to" screen on phones; on computers it copies the link and opens messenger.com.
+- Link previews (WhatsApp, Facebook, Messenger, X) use `app/opengraph-image.tsx`, a 1200×630 card rendered at build time with Cormorant Garamond (OFL, `app/fonts/CormorantGaramond-LICENSE.txt`). Brand marks in `components/brand-icons.tsx` come from Simple Icons (CC0).

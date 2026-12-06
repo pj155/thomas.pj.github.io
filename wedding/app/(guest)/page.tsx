@@ -2,6 +2,7 @@ import { coupleNames, eventStart, eventsChronological, mapsDirectionsUrl, weddin
 import { Countdown } from "@/components/Countdown";
 import { GuestGreeting } from "@/components/GuestGreeting";
 import { LatestPhotos } from "@/components/LatestPhotos";
+import { ShareInvite } from "@/components/ShareInvite";
 import { AddToCalendar } from "@/components/AddToCalendar";
 import { IconMap, StThomasCross } from "@/components/icons";
 import { formatTime, longDate } from "@/lib/format";
@@ -24,6 +25,7 @@ export default function InvitePage() {
         <div className="mx-auto mt-6 max-w-xs">
           <GuestGreeting />
           <p className="mt-1 text-sm text-muted">with joy we invite you to share in our wedding celebrations.</p>
+          <ShareInvite />
         </div>
       </header>
 

@@ -1,4 +1,6 @@
 /** Inline icons (no icon library in the bundle). */
+import { weddingConfig } from "@/config/wedding.config";
+
 const base = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export const IconInvite = () => (
@@ -19,28 +21,38 @@ export const IconMap = () => (
 export const IconCalendar = () => (
   <svg {...base} width={18} height={18} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
 );
+export const IconShare = () => (
+  <svg {...base} width={18} height={18} aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>
+);
+export const IconLink = () => (
+  <svg {...base} width={26} height={26} aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" /><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>
+);
+export const IconMore = () => (
+  <svg {...base} width={26} height={26} aria-hidden="true"><circle cx="5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19" cy="12" r="1.2" fill="currentColor" /></svg>
+);
 export const IconClose = () => (
   <svg {...base} aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
 );
 export const IconDownload = () => (
   <svg {...base} aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
 );
-/** One budded terminal (the top one; rotated for the side arms): flaring arm, two side buds, a pointed centre bud. */
-const SlivaBud = () => (
-  <>
-    <path d="M55.5 46 64.5 46 67.5 38.5 52.5 38.5Z" />
-    <circle cx="53.6" cy="36.6" r="4.1" />
-    <circle cx="66.4" cy="36.6" r="4.1" />
-    <path d="M60 26C64.8 29.8 65.4 34.4 60 38.6 54.6 34.4 55.2 29.8 60 26Z" />
-  </>
-);
+/**
+ * One budded terminal (the top one; rotated for the side arms): flaring arm, two side buds, a
+ * pointed centre bud. Plain elements, not a component, so the link-preview renderer can draw it.
+ */
+const slivaBud = [
+  <path key="flare" d="M55.5 46 64.5 46 67.5 38.5 52.5 38.5Z" />,
+  <circle key="bud-l" cx="53.6" cy="36.6" r="4.1" />,
+  <circle key="bud-r" cx="66.4" cy="36.6" r="4.1" />,
+  <path key="bud-c" d="M60 26C64.8 29.8 65.4 34.4 60 38.6 54.6 34.4 55.2 29.8 60 26Z" />,
+];
 
 /**
  * Mar Thoma Sliva (St. Thomas Cross) of the Saint Thomas Christians: a cross with budded arms,
  * the Holy Spirit as a dove descending upon it, rising from a lotus on the steps of Golgotha.
  */
-export const StThomasCross = ({ className = "" }: { className?: string }) => (
-  <svg viewBox="0 0 120 156" role="img" aria-label="Mar Thoma Sliva (St. Thomas Cross)" className={`mx-auto text-gold-deep ${className}`}>
+export const StThomasCross = ({ className = "", width, height }: { className?: string; width?: number; height?: number }) => (
+  <svg viewBox="0 0 120 156" width={width} height={height} role="img" aria-label="Mar Thoma Sliva (St. Thomas Cross)" className={`mx-auto text-gold-deep ${className}`}>
     <g fill="currentColor">
       {/* dove, descending */}
       <path d="M56.6 6.6 54.2 1 60 3.2 65.8 1 63.4 6.6Z" />
@@ -52,9 +64,9 @@ export const StThomasCross = ({ className = "" }: { className?: string }) => (
       {/* cross with budded arms */}
       <rect x="55.5" y="42" width="9" height="72" rx="1" />
       <rect x="30" y="67.5" width="60" height="9" rx="1" />
-      <SlivaBud />
-      <g transform="rotate(-90 60 72)"><SlivaBud /></g>
-      <g transform="rotate(90 60 72)"><SlivaBud /></g>
+      <g>{slivaBud}</g>
+      <g transform="rotate(-90 60 72)">{slivaBud}</g>
+      <g transform="rotate(90 60 72)">{slivaBud}</g>
       {/* lotus */}
       <path d="M60 99c-6 8-6 16 0 23 6-7 6-15 0-23Z" />
       <path d="M58 122.5c-8-4-14-11-16-19 8 2 14 9 16 19Z" />
@@ -67,6 +79,6 @@ export const StThomasCross = ({ className = "" }: { className?: string }) => (
       <rect x="36" y="139.5" width="48" height="6" rx="1" opacity=".85" />
       <rect x="28" y="148" width="64" height="6" rx="1" opacity=".7" />
     </g>
-    <circle cx="60" cy="72" r="2.2" className="fill-ivory" />
+    <circle cx="60" cy="72" r="2.2" fill={weddingConfig.theme.ivory} />
   </svg>
 );
