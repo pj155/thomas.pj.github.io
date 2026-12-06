@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { IconCalendar } from "./icons";
+import { outlineButton } from "./ui";
 
 /** iPhone and iPad (iPadOS reports itself as a Mac, so also check for touch). */
 function isAppleMobile(): boolean {
@@ -15,8 +16,7 @@ const noSubscribe = () => () => {};
  */
 export function AddToCalendar({ google, ics }: { google: string; ics: string }) {
   const apple = useSyncExternalStore(noSubscribe, isAppleMobile, () => false);
-  const className =
-    "flex flex-1 items-center justify-center gap-1.5 rounded-full border border-gold-deep px-3 py-2 text-sm font-medium text-gold-deep";
+  const className = `w-full ${outlineButton}`;
   return apple ? (
     <a href={ics} className={className}>
       <IconCalendar /> Add to calendar

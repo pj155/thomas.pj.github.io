@@ -1,41 +1,39 @@
 /** Inline icons (no icon library in the bundle). */
 import { weddingConfig } from "@/config/wedding.config";
 
-const base = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+interface IconProps {
+  /** Pixel size; each icon has a sensible default. */
+  size?: number;
+  className?: string;
+}
 
-export const IconInvite = () => (
-  <svg {...base} aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+/** Outline icon on a 24×24 grid; `size` scales it (nav 28px, buttons 22px). */
+const outline = (defaultSize: number, children: React.ReactNode) =>
+  function Icon({ size = defaultSize, className }: IconProps) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        {children}
+      </svg>
+    );
+  };
+
+export const IconInvite = outline(28, <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>);
+export const IconChat = outline(28, <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />);
+export const IconPhotos = outline(28, <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></>);
+const RefreshSvg = outline(22, <><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></>);
+export const IconRefresh = ({ spinning = false, size }: { spinning?: boolean; size?: number }) => (
+  <RefreshSvg size={size} className={spinning ? "animate-spin" : undefined} />
 );
-export const IconChat = () => (
-  <svg {...base} aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /></svg>
-);
-export const IconPhotos = () => (
-  <svg {...base} aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></svg>
-);
-export const IconRefresh = ({ spinning = false }: { spinning?: boolean }) => (
-  <svg {...base} width={18} height={18} className={spinning ? "animate-spin" : undefined} aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
-);
-export const IconMap = () => (
-  <svg {...base} width={18} height={18} aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg>
-);
-export const IconCalendar = () => (
-  <svg {...base} width={18} height={18} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
-);
-export const IconShare = () => (
-  <svg {...base} width={18} height={18} aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>
-);
-export const IconLink = () => (
-  <svg {...base} width={26} height={26} aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" /><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>
-);
-export const IconMore = () => (
-  <svg {...base} width={26} height={26} aria-hidden="true"><circle cx="5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19" cy="12" r="1.2" fill="currentColor" /></svg>
-);
-export const IconClose = () => (
-  <svg {...base} aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-);
-export const IconDownload = () => (
-  <svg {...base} aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
-);
+export const IconMap = outline(22, <><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z" /><circle cx="12" cy="9" r="2.5" /></>);
+export const IconCalendar = outline(22, <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>);
+export const IconClock = outline(18, <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
+export const IconChevron = outline(22, <path d="m6 9 6 6 6-6" />);
+export const IconSend = outline(20, <path d="M4 12 20 4l-6 16-3-7-7-1Z" />);
+export const IconShare = outline(28, <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></>);
+export const IconLink = outline(30, <><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" /><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></>);
+export const IconMore = outline(26, <><circle cx="5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="19" cy="12" r="1.2" fill="currentColor" /></>);
+export const IconClose = outline(24, <path d="M6 6l12 12M18 6 6 18" />);
+export const IconDownload = outline(22, <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />);
 /**
  * One budded terminal (the top one; rotated for the side arms): flaring arm, two side buds, a
  * pointed centre bud. Plain elements, not a component, so the link-preview renderer can draw it.

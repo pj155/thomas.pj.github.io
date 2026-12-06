@@ -3,7 +3,7 @@
  * share buttons per each brand's guidelines. 24×24, filled with currentColor.
  */
 const mark = (d: string) => () => (
-  <svg width={26} height={26} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <svg width={30} height={30} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d={d} />
   </svg>
 );

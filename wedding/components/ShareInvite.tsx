@@ -4,6 +4,7 @@ import { coupleTitle } from "@/config/wedding.config";
 import { shareMessage, shareTargets } from "@/lib/share";
 import { LogoFacebook, LogoInstagram, LogoMessenger, LogoWhatsApp, LogoX } from "./brand-icons";
 import { IconClose, IconLink, IconMore, IconShare } from "./icons";
+import { actionDisc, actionTile } from "./ui";
 
 const noSubscribe = () => () => {};
 const isPhone = () => /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -32,8 +33,8 @@ async function copyText(text: string, host: HTMLElement): Promise<boolean> {
   }
 }
 
-const tile = "flex flex-col items-center gap-1.5 text-xs font-medium text-ink";
-const disc = "grid size-14 place-items-center rounded-full text-white shadow-sm";
+const tile = "flex flex-col items-center gap-2 text-[13px] font-medium text-ink transition-transform duration-150 active:scale-90";
+const disc = "grid size-16 place-items-center rounded-full text-white shadow-md";
 
 /** "Share invitation" button and its sheet: WhatsApp, Instagram, X, Facebook, Messenger, copy link. */
 export function ShareInvite() {
@@ -73,29 +74,27 @@ export function ShareInvite() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        className="mx-auto mt-4 flex items-center gap-1.5 rounded-full border border-gold-deep px-4 py-2 text-sm font-medium text-gold-deep"
-      >
-        <IconShare /> Share invitation
+      <button type="button" onClick={open} className={actionTile}>
+        <span className={actionDisc}><IconShare /></span>
+        Share invite
       </button>
 
       <dialog
         ref={dialog}
         aria-labelledby="share-title"
         onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-        className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-3xl bg-ivory p-0 text-ink backdrop:bg-ink/40"
+        className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-3xl bg-ivory p-0 text-ink shadow-2xl backdrop:bg-ink/40 open:animate-sheet-up backdrop:animate-fade-in"
       >
-        <div className="px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between">
-            <h2 id="share-title" className="font-display text-xl">Share the invitation</h2>
-            <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="-mr-2 rounded-full p-2 text-muted">
+        <div className="px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-kasavu" aria-hidden="true" />
+          <div className="mt-2 flex items-center justify-between">
+            <h2 id="share-title" className="font-display text-2xl">Share the invitation</h2>
+            <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="-mr-2 grid size-12 place-items-center rounded-full text-muted transition-transform active:scale-90">
               <IconClose />
             </button>
           </div>
           {t && (
-            <ul className="mt-4 grid grid-cols-3 gap-y-5">
+            <ul className="mt-4 grid grid-cols-3 gap-y-6 [&>li]:animate-pop [&>li:nth-child(2)]:[animation-delay:50ms] [&>li:nth-child(3)]:[animation-delay:100ms] [&>li:nth-child(4)]:[animation-delay:150ms] [&>li:nth-child(5)]:[animation-delay:200ms] [&>li:nth-child(6)]:[animation-delay:250ms] [&>li:nth-child(7)]:[animation-delay:300ms]">
               <li className="flex justify-center">
                 <a href={t.whatsapp} target="_blank" rel="noopener noreferrer" className={tile}>
                   <span className={`${disc} bg-[#25D366]`}><LogoWhatsApp /></span>WhatsApp
@@ -128,7 +127,7 @@ export function ShareInvite() {
               </li>
               {nativeShare && (
                 <li className="col-span-3 flex justify-center">
-                  <button type="button" onClick={() => void systemShare()} className="flex items-center gap-2 rounded-full border border-kasavu px-4 py-2 text-sm text-ink">
+                  <button type="button" onClick={() => void systemShare()} className="flex min-h-12 items-center gap-2 rounded-full border border-kasavu px-5 text-[15px] text-ink transition-transform active:scale-95">
                     <IconMore /> More apps
                   </button>
                 </li>

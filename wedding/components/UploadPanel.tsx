@@ -7,6 +7,8 @@ import { getGuest, setGuestName, type Guest } from "@/lib/guest";
 import { useObjectUrl, useQueue } from "@/lib/hooks";
 import type { QueueItem } from "@/lib/network";
 import { useStore } from "@/lib/store";
+import { IconPhotos } from "./icons";
+import { primaryButton, textInput } from "./ui";
 
 const EVENTS = eventsChronological();
 const MAX_BATCH = 30;
@@ -49,18 +51,20 @@ export function UploadPanel({ guest }: { guest: Guest }) {
   };
 
   return (
-    <section className="mt-4 rounded-2xl border border-kasavu bg-white/80 p-3" aria-label="Upload photos">
+    <section className="mt-4 animate-fade-up rounded-3xl border border-kasavu bg-white/85 p-4 shadow-sm [animation-delay:100ms]" aria-label="Upload photos">
       {needsName && (
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} autoComplete="name" className="mb-2 w-full rounded-lg border border-kasavu bg-ivory px-3 py-2 text-sm" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} autoComplete="name" className={`mb-2 ${textInput}`} />
       )}
-      <div className="flex gap-2">
-        <select value={eventId} onChange={(e) => setEventId(e.target.value as EventId | "")} aria-label="Event for these photos" className="min-w-0 flex-1 rounded-lg border border-kasavu bg-ivory px-2 py-2 text-sm">
+      <button onClick={pick} className={`w-full py-4 text-base ${primaryButton}`}>
+        <IconPhotos size={24} /> Add photos
+      </button>
+      <div className="mt-3 grid gap-2">
+        <select value={eventId} onChange={(e) => setEventId(e.target.value as EventId | "")} aria-label="Event for these photos" className={textInput}>
           <option value="">No specific event</option>
           {EVENTS.map((e) => <option key={e.id} value={e.id}>{shortTitle(e)}</option>)}
         </select>
-        <button onClick={pick} className="shrink-0 rounded-full bg-gold-deep px-4 py-2 text-sm font-medium text-ivory">Add photos</button>
+        <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" maxLength={280} className={textInput} />
       </div>
-      <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Caption (optional)" maxLength={280} className="mt-2 w-full rounded-lg border border-kasavu bg-ivory px-3 py-2 text-sm" />
       <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={onFiles} />
       {errors.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-red-700">{errors.map((m, i) => <li key={i}>{m}</li>)}</ul>}
 

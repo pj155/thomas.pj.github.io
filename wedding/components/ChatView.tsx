@@ -9,7 +9,8 @@ import { describeError, type QueueItem } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Message, MessagePage } from "@/lib/types";
 import { MESSAGE_MAX_CHARS, cleanText } from "@/lib/validation";
-import { IconRefresh } from "./icons";
+import { IconRefresh, IconSend } from "./icons";
+import { iconButton, primaryButton, textInput } from "./ui";
 
 const LIMIT = 30;
 /** Identical for every guest so the CDN serves polls from cache. */
@@ -80,8 +81,8 @@ export function ChatView() {
   return (
     <main className="px-4 pt-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl">Wishes &amp; chat</h1>
-        <button onClick={manualRefresh} disabled={refreshing} className="rounded-full border border-kasavu p-2 text-gold-deep" aria-label="Refresh messages">
+        <h1 className="animate-fade-up font-display text-4xl">Wishes &amp; chat</h1>
+        <button onClick={manualRefresh} disabled={refreshing} className={iconButton} aria-label="Refresh messages">
           <IconRefresh spinning={refreshing} />
         </button>
       </div>
@@ -104,15 +105,15 @@ export function ChatView() {
           <PendingRow key={item.id} item={item} />
         ))}
         {messages.map((m) => (
-          <li key={m.id} className="rounded-xl bg-white/80 p-3 shadow-sm">
+          <li key={m.id} className="animate-fade-up rounded-2xl bg-white/85 p-3.5 shadow-sm">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-semibold">
+              <span className="truncate text-[15px] font-semibold">
                 {m.guest_name}
                 {m.is_official && <span className="ml-1.5 rounded-full bg-gold-deep px-1.5 py-0.5 align-middle text-[10px] font-medium text-ivory">Couple</span>}
               </span>
               <time className="shrink-0 text-[11px] text-muted" dateTime={m.created_at}>{formatStamp(m.created_at)}</time>
             </div>
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{m.content}</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px]">{m.content}</p>
           </li>
         ))}
       </ul>
@@ -128,7 +129,7 @@ export function ChatView() {
       )}
       {cursor && (
         <div className="my-4 text-center">
-          <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-kasavu px-4 py-2 text-sm text-gold-deep">
+          <button onClick={loadOlder} disabled={loadingOlder} className="min-h-12 rounded-full border border-kasavu px-5 text-[15px] text-gold-deep transition-transform active:scale-95">
             {loadingOlder ? "Loading…" : "Load older messages"}
           </button>
           {olderError && <p className="mt-1 text-xs text-red-700">{olderError}</p>}
@@ -185,7 +186,7 @@ function Composer({ guest }: { guest: Guest }) {
   };
 
   return (
-    <form onSubmit={submit} className="mt-4 rounded-2xl border border-kasavu bg-white/80 p-3">
+    <form onSubmit={submit} className="mt-4 animate-fade-up rounded-3xl border border-kasavu bg-white/85 p-4 shadow-sm [animation-delay:100ms]">
       {needsName ? (
         <input
           value={name}
@@ -193,27 +194,27 @@ function Composer({ guest }: { guest: Guest }) {
           placeholder="Your name"
           maxLength={60}
           autoComplete="name"
-          className="mb-2 w-full rounded-lg border border-kasavu bg-ivory px-3 py-2 text-sm"
+          className={`mb-2 ${textInput}`}
         />
       ) : (
-        <p className="mb-2 text-xs text-muted">
+        <p className="mb-2 text-sm text-muted">
           Posting as <span className="font-semibold text-ink">{guest.name}</span> ·{" "}
-          <button type="button" className="underline" onClick={() => { setName(guest.name); setEditingName(true); }}>change</button>
+          <button type="button" className="underline underline-offset-4" onClick={() => { setName(guest.name); setEditingName(true); }}>change</button>
         </p>
       )}
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        rows={2}
+        rows={3}
         placeholder="Send your blessings to the couple…"
-        className="w-full resize-none rounded-lg border border-kasavu bg-ivory px-3 py-2 text-sm"
+        className={`resize-none ${textInput}`}
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className={`text-xs ${tooLong ? "text-red-700" : "text-muted"}`}>
           {error ?? (length > MESSAGE_MAX_CHARS * 0.8 ? `${length}/${MESSAGE_MAX_CHARS}` : "")}
         </span>
-        <button type="submit" disabled={!clean || tooLong} className="rounded-full bg-gold-deep px-5 py-2 text-sm font-medium text-ivory disabled:opacity-40">
-          Send
+        <button type="submit" disabled={!clean || tooLong} className={primaryButton}>
+          <IconSend /> Send
         </button>
       </div>
     </form>

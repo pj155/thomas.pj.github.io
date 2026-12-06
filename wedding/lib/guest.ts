@@ -12,10 +12,13 @@ export interface Guest {
   token: string;
   /** default: never named; link: from ?to=; user: typed by the guest. */
   source: "default" | "link" | "user";
+  /** Has seen the welcome screen (gave a name or chose "Skip for now"). */
+  welcomed: boolean;
 }
 
 const KEY = "wedding:guest:v1";
-const SERVER: Guest = { name: weddingConfig.defaultGuestName, token: "", source: "default" };
+// welcomed on the server: the welcome screen is only ever decided in the browser, so no flash.
+const SERVER: Guest = { name: weddingConfig.defaultGuestName, token: "", source: "default", welcomed: true };
 const listeners = new Set<() => void>();
 let current: Guest | null = null;
 
@@ -37,13 +40,22 @@ function load(): Guest {
     /* corrupt: start fresh */
   }
   const name = sanitizeGuestName(raw.name);
+  const source = name && (raw.source === "user" || raw.source === "link") ? raw.source : "default";
   current = {
     token: isUuid(raw.token) ? raw.token : randomId(),
     name: name ?? weddingConfig.defaultGuestName,
-    source: name && (raw.source === "user" || raw.source === "link") ? raw.source : "default",
+    source,
+    // Guests who typed a name before the welcome screen existed never see it.
+    welcomed: raw.welcomed === true || source === "user",
   };
   save(current);
   return current;
+}
+
+function update(patch: Partial<Guest>): void {
+  current = { ...load(), ...patch };
+  save(current);
+  listeners.forEach((fn) => fn());
 }
 
 export const guestStore = {
@@ -63,14 +75,22 @@ export function getGuest(): Guest {
   return load();
 }
 
-/** Returns false if the name is empty after sanitizing. */
+/** Returns false if the name is empty after sanitizing. A name the guest typed also ends the welcome. */
 export function setGuestName(name: string, source: "user" | "link" = "user"): boolean {
   const clean = sanitizeGuestName(name);
   if (!clean) return false;
-  current = { ...load(), name: clean, source };
-  save(current);
-  listeners.forEach((fn) => fn());
+  update(source === "user" ? { name: clean, source, welcomed: true } : { name: clean, source });
   return true;
+}
+
+/** "Skip for now" on the welcome screen: don't ask again. */
+export function markWelcomed(): void {
+  update({ welcomed: true });
+}
+
+/** "Not you? Change name": show the welcome screen again. */
+export function reopenWelcome(): void {
+  update({ welcomed: false });
 }
 
 export function applyQueryName(search: string): void {

@@ -84,6 +84,13 @@ Admin changes reach guests within ~40 s (edge cache).
 
 ## Sharing
 
-- **Share invitation** on the invite opens a sheet: WhatsApp, Instagram, X (Twitter), Facebook, Messenger and Copy link (plus the phone's own share menu where available). It always shares the plain site link, never the guest's personal `?to=` link. Links are built in `lib/share.ts`.
+- **Share invite** (in the invite's quick actions) opens a sheet: WhatsApp, Instagram, X (Twitter), Facebook, Messenger and Copy link (plus the phone's own share menu where available). It always shares the plain site link, never the guest's personal `?to=` link. Links are built in `lib/share.ts`.
 - Instagram has no web share link, so that button copies the link and opens the phone's share menu, where Instagram is listed. Messenger opens its app's "send to" screen on phones; on computers it copies the link and opens messenger.com.
 - Link previews (WhatsApp, Facebook, Messenger, X) use `app/opengraph-image.tsx`, a 1200×630 card rendered at build time with Cormorant Garamond (OFL, `app/fonts/CormorantGaramond-LICENSE.txt`). Brand marks in `components/brand-icons.tsx` come from Simple Icons (CC0).
+
+## Guest experience
+
+- **Welcome screen** (`components/WelcomeGate.tsx`): on a guest's first visit to any guest page it asks their name (prefilled from a personal `?to=` link). The name greets them on the invite ("Dear …,") and signs their wishes and photos, so they type it once. "Skip for now" is remembered; "Not you? Change name" / "Add your name" on the invite reopens it. Never shown on `/admin`.
+- **Event cards** show the name, Malayalam name and date; venue, notes, Directions and Add to calendar sit in a "Venue & directions" dropdown (`<details>`, works before scripts load). The next event carries an "Up next" badge.
+- **Motion** is CSS only (`app/globals.css`): entrance fades, sliding share sheet, ticking countdown, smooth dropdowns, cards that rise in on scroll. All of it is turned off for people who choose reduced motion on their phone.
+- Shared button and input styles live in `components/ui.ts` (48px tap targets; 16px text in inputs so iPhones don't zoom).

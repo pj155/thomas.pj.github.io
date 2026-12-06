@@ -10,6 +10,7 @@ import { describeError } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Page, Photo } from "@/lib/types";
 import { IconRefresh } from "./icons";
+import { iconButton } from "./ui";
 import { Lightbox } from "./Lightbox";
 import { UploadPanel } from "./UploadPanel";
 
@@ -104,13 +105,13 @@ export function PhotosView() {
   const photos = unionById(uploaded.filter((p) => filter === "all" || p.event_id === filter), items);
 
   const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1.5 text-xs ${active ? "border-gold-deep bg-gold-deep text-ivory" : "border-kasavu bg-white/70 text-ink"}`;
+    `shrink-0 min-h-11 rounded-full border px-4 text-sm transition-colors duration-200 active:scale-95 ${active ? "border-gold-deep bg-gold-deep text-ivory" : "border-kasavu bg-white/70 text-ink"}`;
 
   return (
     <main className="px-4 pt-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl">Photos</h1>
-        <button onClick={manualRefresh} disabled={refreshing} className="rounded-full border border-kasavu p-2 text-gold-deep" aria-label="Refresh photos">
+        <h1 className="animate-fade-up font-display text-4xl">Photos</h1>
+        <button onClick={manualRefresh} disabled={refreshing} className={iconButton} aria-label="Refresh photos">
           <IconRefresh spinning={refreshing} />
         </button>
       </div>
@@ -139,7 +140,7 @@ export function PhotosView() {
                   height={300}
                   loading="lazy"
                   decoding="async"
-                  className="aspect-square w-full rounded-sm bg-kasavu/40 object-cover"
+                  className="aspect-square w-full animate-fade-in rounded-md bg-kasavu/40 object-cover transition-transform duration-200 active:scale-95"
                 />
               </button>
             </li>
@@ -160,7 +161,7 @@ export function PhotosView() {
       <div ref={sentinel} />
       {cursor && (
         <div className="my-4 text-center">
-          <button onClick={() => void loadMore()} disabled={loadingMore} className="rounded-full border border-kasavu px-4 py-2 text-sm text-gold-deep">
+          <button onClick={() => void loadMore()} disabled={loadingMore} className="min-h-12 rounded-full border border-kasavu px-5 text-[15px] text-gold-deep transition-transform active:scale-95">
             {loadingMore ? "Loading…" : "Load more"}
           </button>
           {moreError && <p className="mt-1 text-xs text-red-700">{moreError}</p>}
